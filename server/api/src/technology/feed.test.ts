@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_ARTICLE_HTML_BYTES } from '../../../../shared/article-limits'
 import { parseTechnologyFeed } from './feed.js'
 
 describe('parseTechnologyFeed', () => {
@@ -33,11 +34,18 @@ describe('parseTechnologyFeed', () => {
     </item></channel></rss>`
     expect(parseTechnologyFeed(xml, 'test')[0]?.imageUrl).toBe('https://example.com/cover.png')
   })
-  it('falls back to a bounded summary for oversized content', () => {
-    const xml = `<rss><channel><item><title>文章</title><link>https://example.com/a</link><description><![CDATA[<p>${'中'.repeat(180000)}</p>]]></description></item></channel></rss>`
-    const item = parseTechnologyFeed(xml, 'test')[0]
-    expect(item.contentHtml).toBeNull()
-    expect(item.summary).toHaveLength(500)
+  it('keeps HTML at the byte limit and uses a bounded summary above it', () => {
+    const prefix = '中'.repeat(180000)
+    const text = prefix + 'a'.repeat(MAX_ARTICLE_HTML_BYTES - Buffer.byteLength(prefix) - 7)
+    const parse = (body: string) => {
+      const xml = `<rss><channel><item><title>文章</title><link>https://example.com/a</link><description><![CDATA[${body}]]></description></item></channel></rss>`
+      return parseTechnologyFeed(xml, 'test')[0]
+    }
+
+    expect(parse(`<p>${text}</p>`).contentHtml).toBe(`<p>${text}</p>`)
+    const oversized = parse(`<p>${text}a</p>`)
+    expect(oversized.contentHtml).toBeNull()
+    expect(oversized.summary).toHaveLength(500)
   })
   it('keeps encoded HTML independently from its short list summary', () => {
     const body = `<h2>标题</h2><p>${'正文'.repeat(400)}</p>`

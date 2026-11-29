@@ -39,6 +39,21 @@ fi
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -v ON_ERROR_STOP=1 \
   < "$ROOT/deploy/postgres/baseline.sql" >/dev/null
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+-- Start the release rehearsal with the previous article schema so it exercises the upgrade path.
+drop trigger article_refresh_indexability on public.signal_articles;
+drop index public.signal_articles_indexable_published_idx;
+alter table public.signal_articles
+  drop column is_indexable,
+  add column is_indexable boolean generated always as (
+    octet_length(coalesce(content_html, '')) <= 524288
+    and public.article_has_indexable_content(title, summary, content_html)
+  ) stored,
+  drop constraint signal_articles_content_html_check,
+  add constraint signal_articles_content_html_check check (octet_length(content_html) <= 524288);
+create index signal_articles_indexable_published_idx on public.signal_articles (published_at desc nulls last, id desc) where is_indexable;
+insert into public.signal_articles (section, source, source_key, title, url, content_html)
+values ('technology', 'github-blog', 'body-limit-existing', 'Existing article', 'https://example.com/existing', '<p>Existing readable prose.</p>');
+
 create role rss_site_app login password 'ci-app-only' nosuperuser nocreatedb nocreaterole noreplication;
 grant usage on schema public, private to rss_site_app;
 grant select, insert, update, delete on all tables in schema public, private to rss_site_app;
@@ -83,6 +98,28 @@ curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
 for _ in 1 2; do
   docker exec "$WEB" bun apps/web/scripts/render-cron-sql.mjs |
     docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 >/dev/null
+  docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
+set role rss_site_app;
+insert into public.signal_articles (section, source, source_key, title, url, content_html)
+values ('technology', 'github-blog', 'body-limit-large', 'Large article', 'https://example.com/large', '<p>' || repeat('x', 4194297) || '</p>')
+on conflict (source, source_key) do nothing;
+do $$ begin
+  if not exists (select 1 from public.signal_articles where source_key = 'body-limit-existing' and is_indexable)
+    or not exists (select 1 from public.signal_articles where source_key = 'body-limit-large' and is_indexable and octet_length(content_html) = 4194304) then
+    raise exception 'Article body limit migration lost existing indexability or did not admit the larger body';
+  end if;
+  begin
+    update public.signal_articles set content_html = content_html || 'x' where source_key = 'body-limit-large';
+    raise exception 'Oversized article body was accepted';
+  exception when check_violation then null;
+  end;
+  update public.signal_articles set content_html = '<p>Share</p>' where source_key = 'body-limit-existing';
+  if exists (select 1 from public.signal_articles where source_key = 'body-limit-existing' and is_indexable) then
+    raise exception 'Article indexability was not refreshed on edit';
+  end if;
+  update public.signal_articles set content_html = '<p>Existing readable prose.</p>' where source_key = 'body-limit-existing';
+end $$;
+SQL
 done
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \

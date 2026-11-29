@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html'
+import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { cleanFeedArticleHtml } from '../../../shared/openai-content'
 
 // OpenAI embeds desktop and mobile TOCs in its feed body. The reader supplies its own.
@@ -96,7 +97,7 @@ function hupuMediaUrl(value: string | undefined) {
 
 // This function must run before stored, untrusted Feed HTML reaches the document.
 export function renderArticleContent(html: string, originalUrl: string, _section?: string) {
-  if (Buffer.byteLength(html, 'utf8') > 512 * 1024) return ''
+  if (Buffer.byteLength(html, 'utf8') > MAX_ARTICLE_HTML_BYTES) return ''
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
   const blogImageDomain = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
   return sanitizeHtml(removeOpenAiContents(cleanFeedArticleHtml(html, originalUrl), originalUrl), {

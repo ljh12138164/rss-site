@@ -3,6 +3,7 @@ import { getSignalSource, isSignalSourceId, listSignalSources } from '@rss-site/
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
+import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { isReportDate, shanghaiDate } from '../../../shared/daily-report'
 import { validSkillId } from '../../../shared/skills'
 import { getAdminDataClient } from './admin-supabase'
@@ -94,7 +95,7 @@ const editInput = validator('json', (value, c) => {
     (input.summary !== null && typeof input.summary !== 'string') ||
     (input.contentHtml !== null && typeof input.contentHtml !== 'string') ||
     (typeof input.contentHtml === 'string' &&
-      new TextEncoder().encode(input.contentHtml).length > 524288) ||
+      Buffer.byteLength(input.contentHtml, 'utf8') > MAX_ARTICLE_HTML_BYTES) ||
     (input.imageUrl !== null &&
       (typeof input.imageUrl !== 'string' || !/^https?:\/\//.test(input.imageUrl))) ||
     (input.author !== null && typeof input.author !== 'string') ||

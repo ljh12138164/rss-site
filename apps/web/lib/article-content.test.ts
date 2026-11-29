@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { renderArticleContent } from './article-content'
 
 describe('article HTML', () => {
@@ -96,8 +97,12 @@ describe('article HTML', () => {
     expect(html).not.toContain('onclick')
     expect(html).not.toContain('javascript:')
   })
-  it('rejects an oversized body rather than rendering a truncated HTML fragment', () => {
-    expect(render('中'.repeat(180000))).toBe('')
+  it('renders a body at the byte limit and rejects a body above it', () => {
+    const padding = 'a'.repeat(MAX_ARTICLE_HTML_BYTES - Buffer.byteLength('<p>中</p>'))
+    const body = `<p>中${padding}</p>`
+    expect(Buffer.byteLength(body, 'utf8')).toBe(MAX_ARTICLE_HTML_BYTES)
+    expect(render(body)).toBe(body)
+    expect(render(`${body}a`)).toBe('')
   })
 })
 

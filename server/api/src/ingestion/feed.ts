@@ -1,4 +1,5 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
+import { MAX_ARTICLE_HTML_BYTES } from '../../../../shared/article-limits'
 import { cleanCmsTemplateTags, cleanFeedArticleHtml } from '../../../../shared/openai-content'
 import { readSkillJsonFeed, type SkillDetail } from '../../../../shared/skills'
 
@@ -337,7 +338,8 @@ export function parseSignalFeed(
         (imageUrl) => !cleanedImageSet.has(imageUrl)
       )
     )
-    const contentHtml = html && Buffer.byteLength(html, 'utf8') <= 512 * 1024 ? html : null
+    const contentHtml =
+      html && Buffer.byteLength(html, 'utf8') <= MAX_ARTICLE_HTML_BYTES ? html : null
     return [
       {
         sourceKey: canonicalSourceKey(rawGuid, url),

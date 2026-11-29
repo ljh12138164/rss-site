@@ -49,7 +49,7 @@ as $_$
     coalesce(text, '') ~ '[[:alnum:]]'
     and btrim(text) <> btrim(coalesce(article_title, ''))
   ) or (
-    octet_length(coalesce(article_html, '')) <= 524288
+    octet_length(coalesce(article_html, '')) <= 4194304
     and (
       coalesce(article_html, '') ~* 'data-cctv-video=["''][a-f0-9]{32}["'']'
       or coalesce(article_html, '') ~* '\[!--begin:htmlVideoCode--\][a-f0-9]{32}'
@@ -86,7 +86,7 @@ begin
       )
     )
       and is_indexable is distinct from (
-        octet_length(coalesce(content_html, '')) <= 524288
+        octet_length(coalesce(content_html, '')) <= 4194304
         and public.article_has_indexable_content(title, summary, content_html)
       );
 
