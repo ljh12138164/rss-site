@@ -224,7 +224,7 @@ CREATE FUNCTION public.article_has_indexable_content(article_title text, article
     coalesce(text, '') ~ '[[:alnum:]]'
     and btrim(text) <> btrim(coalesce(article_title, ''))
   ) or (
-    octet_length(coalesce(article_html, '')) <= 524288
+    octet_length(coalesce(article_html, '')) <= 4194304
     and (
       coalesce(article_html, '') ~* 'data-cctv-video=["''][a-f0-9]{32}["'']'
       or coalesce(article_html, '') ~* '\[!--begin:htmlVideoCode--\][a-f0-9]{32}'
@@ -232,6 +232,24 @@ CREATE FUNCTION public.article_has_indexable_content(article_title text, article
   )
   from meaningful;
 $_$;
+
+
+--
+-- Name: refresh_signal_article_indexability(); Type: FUNCTION; Schema: private; Owner: -
+--
+
+CREATE FUNCTION private.refresh_signal_article_indexability() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO ''
+    AS $$
+begin
+  new.is_indexable := case
+    when octet_length(new.content_html) > 4194304 then false
+    else public.article_has_indexable_content(new.title, new.summary, new.content_html)
+  end;
+  return new;
+end;
+$$;
 
 
 --
@@ -650,8 +668,8 @@ CREATE TABLE public.signal_articles (
     content_updated_at timestamp with time zone DEFAULT now() NOT NULL,
     content_html text,
     editorial_locked boolean DEFAULT false NOT NULL,
-    is_indexable boolean GENERATED ALWAYS AS (((octet_length(COALESCE(content_html, ''::text)) <= 524288) AND public.article_has_indexable_content(title, summary, content_html))) STORED,
-    CONSTRAINT signal_articles_content_html_check CHECK (((content_html IS NULL) OR (octet_length(content_html) <= 524288))),
+    is_indexable boolean,
+    CONSTRAINT signal_articles_content_html_check CHECK ((octet_length(content_html) <= 4194304)),
     CONSTRAINT signal_articles_image_url_check CHECK (((image_url IS NULL) OR (image_url ~ '^https?://'::text))),
     CONSTRAINT signal_articles_seen_at_check CHECK ((last_seen_at >= first_seen_at)),
     CONSTRAINT signal_articles_source_section_check CHECK ((((section = 'technology'::text) AND (source = ANY (ARRAY['github'::text, 'github-blog'::text, 'cloudflare-blog'::text, 'hacker-news'::text, 'juejin'::text, 'ithome'::text, '36kr'::text, 'geekpark'::text, 'nvidia'::text, 'amd'::text, 'the-decoder'::text, 'arm'::text, 'wheres-your-ed-at'::text, 'chinatalk'::text, 'trail-of-bits'::text, 'big-technology'::text, 'pragmatic-engineer'::text, 'newcomer'::text, 'vercel'::text, 'voidzero'::text, 'chips-and-cheese'::text, 'linear'::text, 'ars-technica'::text, '404-media'::text, 'bun'::text, 'rust-blog'::text, 'go-blog'::text, 'svelte-blog'::text, 'typescript-blog'::text, 'swift-blog'::text, 'kotlin-blog'::text, 'netflix-tech'::text, 'meta-engineering'::text, 'smashing-magazine'::text, 'js-weekly'::text, 'golang-weekly'::text, 'this-week-in-rust'::text, 'krebs-security'::text, 'mit-tech-review'::text, 'ruanyifeng'::text, 'chrome'::text, 'supabase'::text]))) OR ((section = 'news'::text) AND (source = ANY (ARRAY['xinhua'::text, 'cctv'::text, 'chinanews'::text, 'thepaper'::text, 'jiemian'::text, 'baidu'::text, 'propublica'::text, 'grist'::text, 'restofworld'::text, 'semafor'::text]))) OR ((section = 'ai'::text) AND (source = ANY (ARRAY['openai'::text, 'chatgpt'::text, 'anthropic'::text, 'deepseek'::text, 'glm'::text, 'google-ai'::text, 'antigravity'::text, 'qwen'::text, 'groq'::text, 'cohere'::text, 'minimax'::text, 'kimi'::text, 'vllm'::text, 'modal'::text, 'elevenlabs'::text, 'sierra'::text, 'apple-ml'::text, 'together'::text, 'huggingface'::text, 'lmsys'::text, 'lilian-weng'::text, 'simon-willison'::text, 'metr'::text, 'bair'::text, 'ahead-of-ai'::text, 'aws-ml'::text, 'redwood-research'::text, 'interconnects'::text, 'import-ai'::text, 'latent-space'::text, 'dwarkesh'::text]))) OR ((section = 'social'::text) AND (source = ANY (ARRAY['bilibili'::text, 'zhihu'::text, 'coolapk'::text, 'hupu'::text, 'sspai'::text, 'toutiao'::text, 'ifanr'::text, 'appinn'::text, 'solidot'::text, 'lifehacker'::text, 'torrentfreak'::text, 'daring-fireball'::text]))) OR ((section = 'finance'::text) AND (source = ANY (ARRAY['wallstreetcn'::text, 'cls'::text, 'jin10'::text, 'yicai'::text, 'stcn'::text, 'fortune'::text, 'dl-news'::text, 'marginal-revolution'::text, 'ritholtz'::text, 'abnormal-returns'::text, 'of-dollars-and-data'::text, 'unchained'::text, 'sherwood'::text]))) OR ((section = 'games'::text) AND (source = ANY (ARRAY['3dmgame'::text, 'gcores'::text, 'gamersky'::text, 'ali213'::text, 'indienova'::text, 'chuapp'::text, '80lv'::text, 'ign'::text, 'pc-gamer'::text, 'playstation-blog'::text, 'xbox-wire'::text, 'gamelook'::text, 'yystv'::text, 'aftermath'::text, 'ars-gaming'::text, 'rpgfan'::text, 'playstation-lifestyle'::text, 'overkill'::text]))) OR ((section = 'skills'::text) AND (source = ANY (ARRAY['skills-all-time'::text, 'skills-trending'::text]))))),
@@ -1029,6 +1047,13 @@ CREATE TRIGGER article_content_lifecycle BEFORE DELETE OR UPDATE ON public.signa
 --
 
 CREATE TRIGGER article_editorial_hot_item AFTER UPDATE ON public.signal_articles FOR EACH ROW EXECUTE FUNCTION private.sync_edited_hot_item();
+
+
+--
+-- Name: signal_articles article_refresh_indexability; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER article_refresh_indexability BEFORE INSERT OR UPDATE OF title, summary, content_html, is_indexable ON public.signal_articles FOR EACH ROW EXECUTE FUNCTION private.refresh_signal_article_indexability();
 
 
 --
