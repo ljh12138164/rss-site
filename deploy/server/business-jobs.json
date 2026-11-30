@@ -522,6 +522,12 @@
     "path": "/cron/signals/lmsys"
   },
   {
+    "source": "allenai",
+    "name": "signal-ingest-allenai",
+    "schedule": "14 0,6,12,18 * * *",
+    "path": "/cron/signals/allenai"
+  },
+  {
     "source": "rust-blog",
     "name": "signal-ingest-rust-blog",
     "schedule": "28 4,10,16,22 * * *",

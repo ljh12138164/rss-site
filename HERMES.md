@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-11-30 Ai2 Research
+
+- 分支 `feat/allenai-source`，目标 `master`。AI 分区通过 `/allenai/blog` 抓取官方文章，20 篇真实样本通过入库前检查和正文渲染。合并发布后由生产门禁验证并激活。详见 [接入记录](docs/development/allenai-source.md)和[分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fallenai-source)。
+
 ## 2026-11-29 放宽文章正文上限
 
 - 分支 `feat/article-body-limit`，目标 `master`。单篇正文从 512 KiB 放宽至 4 MiB，抓取、后台编辑、阅读页和业务 PostgreSQL 已对齐。详见 [正文体积上限](docs/development/article-body-limit.md)与[分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Farticle-body-limit)。

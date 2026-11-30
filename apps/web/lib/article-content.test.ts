@@ -155,3 +155,18 @@ it.each([
   expect(body).toContain('<figcaption>Benchmark</figcaption>')
   expect(body).not.toMatch(/example\.com|onerror/)
 })
+
+it('keeps Ai2 article diagrams and captions from its publisher CDN', () => {
+  const diagram = 'https://www.datocms-assets.com/64837/diagram.png'
+  const body = renderArticleContent(
+    `<figure><img src="${diagram}"><figcaption>Benchmark</figcaption></figure>` +
+      '<img src="https://allenai.org/images/benchmark.svg">' +
+      '<img src="https://www.datocms-assets.com.example.com/pixel">',
+    'https://allenai.org/blog/robotrack'
+  )
+
+  expect(body).toContain(`src="${diagram}"`)
+  expect(body).toContain('src="https://allenai.org/images/benchmark.svg"')
+  expect(body).toContain('<figcaption>Benchmark</figcaption>')
+  expect(body).not.toContain('example.com')
+})
