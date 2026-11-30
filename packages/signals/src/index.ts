@@ -1077,6 +1077,19 @@ export const aiSources = [
     cronJobName: 'signal-ingest-lmsys'
   },
   {
+    id: 'allenai',
+    name: 'Ai2 Research',
+    code: 'A2',
+    shortName: 'Ai2',
+    description: 'Ai2 开放模型、数据集与研究成果',
+    section: 'ai',
+    itemLimit: 20,
+    rsshubPath: '/allenai/blog',
+    isArticle: true,
+    cronSchedule: '14 0,6,12,18 * * *',
+    cronJobName: 'signal-ingest-allenai'
+  },
+  {
     id: 'lilian-weng',
     name: "Lil'Log",
     code: 'LW',
@@ -1915,6 +1928,7 @@ const cronSourceOrder: readonly SignalSourceId[] = [
   'together',
   'huggingface',
   'lmsys',
+  'allenai',
   'rust-blog',
   'go-blog',
   'svelte-blog',

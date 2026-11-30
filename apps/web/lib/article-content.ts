@@ -74,12 +74,13 @@ const MATHML_TAGS = [
 const KATEX_WRAPPER_CLASSES = new Set(['katex', 'katex-mathml', 'katex-display'])
 
 const BLOG_IMAGE_DOMAINS = [
-  [/^https:\/\/huggingface\.co\/blog\//i, 'huggingface.co'],
-  [/^https:\/\/(?:www\.)?lmsys\.org\/blog\//i, 'lmsys.org'],
-  [/^https:\/\/miles\.radixark\.com\/blogs\//i, 'miles.radixark.com']
+  [/^https:\/\/huggingface\.co\/blog\//i, ['huggingface.co']],
+  [/^https:\/\/(?:www\.)?lmsys\.org\/blog\//i, ['lmsys.org']],
+  [/^https:\/\/miles\.radixark\.com\/blogs\//i, ['miles.radixark.com']],
+  [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']]
 ] as const
 
-function articleMediaUrl(value: string | undefined, base: string, domains: string[]) {
+function articleMediaUrl(value: string | undefined, base: string, domains: readonly string[]) {
   if (!value) return undefined
   try {
     const url = new URL(value, base)
@@ -99,7 +100,7 @@ function hupuMediaUrl(value: string | undefined) {
 export function renderArticleContent(html: string, originalUrl: string, _section?: string) {
   if (Buffer.byteLength(html, 'utf8') > MAX_ARTICLE_HTML_BYTES) return ''
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
-  const blogImageDomain = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
+  const blogImageDomains = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
   return sanitizeHtml(removeOpenAiContents(cleanFeedArticleHtml(html, originalUrl), originalUrl), {
     allowedTags: [
       'p',
@@ -135,9 +136,9 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       'th',
       'td',
       'a',
-      ...(isHupu || blogImageDomain ? ['img'] : []),
+      ...(isHupu || blogImageDomains ? ['img'] : []),
       ...(isHupu ? ['video', 'source'] : []),
-      ...(blogImageDomain ? ['figure', 'figcaption'] : []),
+      ...(blogImageDomains ? ['figure', 'figcaption'] : []),
       ...MATHML_TAGS
     ],
     allowedAttributes: {
@@ -204,8 +205,8 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       img: (_tag, attributes): sanitizeHtml.Tag => {
         const src = isHupu
           ? hupuMediaUrl(attributes.src)
-          : blogImageDomain
-            ? articleMediaUrl(attributes.src, originalUrl, [blogImageDomain])
+          : blogImageDomains
+            ? articleMediaUrl(attributes.src, originalUrl, blogImageDomains)
             : undefined
         return {
           tagName: 'img',
