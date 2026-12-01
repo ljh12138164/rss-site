@@ -72,12 +72,14 @@ const MATHML_TAGS = [
 ]
 
 const KATEX_WRAPPER_CLASSES = new Set(['katex', 'katex-mathml', 'katex-display'])
+const LIQUID_AI_ARTICLE = /^https:\/\/(?:www\.)?liquid\.ai\/blog\//i
 
 const BLOG_IMAGE_DOMAINS = [
   [/^https:\/\/huggingface\.co\/blog\//i, ['huggingface.co']],
   [/^https:\/\/(?:www\.)?lmsys\.org\/blog\//i, ['lmsys.org']],
   [/^https:\/\/miles\.radixark\.com\/blogs\//i, ['miles.radixark.com']],
   [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']],
+  [LIQUID_AI_ARTICLE, ['liquid.ai', 'aypchzzf9pftwuto.public.blob.vercel-storage.com']],
   [
     /^https:\/\/hunyuan\.tencent\.com\/research\//i,
     ['cdn-front.hy.tencent.com', 'hy-model-ap-prod-1258344703.cos.ap-guangzhou.myqcloud.com']
@@ -105,6 +107,8 @@ export function renderArticleContent(html: string, originalUrl: string, _section
   if (Buffer.byteLength(html, 'utf8') > MAX_ARTICLE_HTML_BYTES) return ''
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
   const isHunyuan = /^https:\/\/hunyuan\.tencent\.com\/research\//i.test(originalUrl)
+  const isLiquidAi = LIQUID_AI_ARTICLE.test(originalUrl)
+  const supportsHostedMedia = isHunyuan || isLiquidAi
   const blogImageDomains = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
   const mediaUrl = isHupu
     ? hupuMediaUrl
@@ -145,8 +149,8 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       'td',
       'a',
       ...(isHupu || blogImageDomains ? ['img'] : []),
-      ...(isHupu || isHunyuan ? ['video', 'source'] : []),
-      ...(isHunyuan ? ['audio'] : []),
+      ...(isHupu || supportsHostedMedia ? ['video', 'source'] : []),
+      ...(supportsHostedMedia ? ['audio'] : []),
       ...(blogImageDomains ? ['figure', 'figcaption'] : []),
       ...MATHML_TAGS
     ],
@@ -213,6 +217,14 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       return classes.some((name) => KATEX_WRAPPER_CLASSES.has(name)) ? 'excludeTag' : false
     },
     transformTags: {
+      ...(isLiquidAi
+        ? {
+            button: (tag, attributes): sanitizeHtml.Tag => ({
+              tagName: attributes['aria-label']?.startsWith('Open image:') ? 'span' : tag,
+              attribs: {}
+            })
+          }
+        : {}),
       ...(isHunyuan
         ? {
             '*': (tag, attributes): sanitizeHtml.Tag => {
@@ -220,13 +232,6 @@ export function renderArticleContent(html: string, originalUrl: string, _section
               return {
                 tagName: tag,
                 attribs: /^fn(?:ref)?\d+(?::\d+)?$/.test(id ?? '') ? attributes : rest
-              }
-            },
-            audio: (_tag, attributes): sanitizeHtml.Tag => {
-              const src = mediaUrl(attributes.src)
-              return {
-                tagName: 'audio',
-                attribs: { controls: '', preload: 'none', ...(src ? { src } : {}) }
               }
             }
           }
@@ -244,7 +249,14 @@ export function renderArticleContent(html: string, originalUrl: string, _section
             : {}
         }
       },
-      ...(isHupu || isHunyuan
+      audio: (_tag, attributes): sanitizeHtml.Tag => {
+        const src = mediaUrl(attributes.src)
+        return {
+          tagName: 'audio',
+          attribs: { controls: '', preload: 'none', ...(src ? { src } : {}) }
+        }
+      },
+      ...(isHupu || supportsHostedMedia
         ? {
             center: (_tag, attributes): sanitizeHtml.Tag => {
               const src = mediaUrl(attributes['data-gif'] || attributes['data-origin'])

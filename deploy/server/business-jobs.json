@@ -534,6 +534,12 @@
     "path": "/cron/signals/hunyuan"
   },
   {
+    "source": "liquidai",
+    "name": "signal-ingest-liquidai",
+    "schedule": "17 0,6,12,18 * * *",
+    "path": "/cron/signals/liquidai"
+  },
+  {
     "source": "rust-blog",
     "name": "signal-ingest-rust-blog",
     "schedule": "28 4,10,16,22 * * *",

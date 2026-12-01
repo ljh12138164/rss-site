@@ -8,7 +8,11 @@ language sql immutable parallel safe
 set search_path to 'public'
 as $_$
   with body as (
-    select coalesce(nullif(btrim(article_html), ''), article_summary, '') as html
+    -- Large bodies can multiply memory across the regex passes below. Index them using their excerpt.
+    select case
+      when octet_length(article_html) > 524288 then coalesce(left(article_summary, 4096), '')
+      else coalesce(nullif(btrim(article_html), ''), article_summary, '')
+    end as html
   ), stripped_embeds as (
     select
       case when position('<' in html) = 0 or html !~* '<(script|style|iframe|textarea|audio)\y' then html else
@@ -48,13 +52,10 @@ as $_$
   select (
     coalesce(text, '') ~ '[[:alnum:]]'
     and btrim(text) <> btrim(coalesce(article_title, ''))
-  ) or (
-    octet_length(coalesce(article_html, '')) <= 4194304
-    and (
-      coalesce(article_html, '') ~* 'data-cctv-video=["''][a-f0-9]{32}["'']'
-      or coalesce(article_html, '') ~* '\[!--begin:htmlVideoCode--\][a-f0-9]{32}'
-    )
-  )
+  ) or case when octet_length(article_html) <= 524288 then (
+    article_html ~* 'data-cctv-video=["''][a-f0-9]{32}["'']'
+    or article_html ~* '\[!--begin:htmlVideoCode--\][a-f0-9]{32}'
+  ) else false end
   from meaningful;
 $_$;
 

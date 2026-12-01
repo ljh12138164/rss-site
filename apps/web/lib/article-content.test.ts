@@ -171,6 +171,30 @@ it('keeps Ai2 article diagrams and captions from its publisher CDN', () => {
   expect(body).not.toContain('example.com')
 })
 
+it('keeps Liquid AI figures, audio, hosted video and original chart links', () => {
+  const cdn = 'https://aypchzzf9pftwuto.public.blob.vercel-storage.com'
+  const original = 'https://www.liquid.ai/blog/liquidcodec'
+  const html = renderArticleContent(
+    '<figure><button aria-label="Open image: Diagram" onclick="open()"><img src="/diagram.svg"></button><figcaption>Encoder</figcaption></figure>' +
+      '<button>Unrelated control</button>' +
+      `<audio autoplay src="${cdn}/reference.wav"></audio>` +
+      `<video autoplay><source src="${cdn}/demo.mp4"></video>` +
+      `<a href="${original}#architecture">View interactive chart</a>` +
+      '<iframe srcdoc="<p>Embedded chart</p>"></iframe>' +
+      `<audio src="${cdn}.example.com/evil.wav"></audio>`,
+    original
+  )
+
+  expect(html).toContain('src="https://www.liquid.ai/diagram.svg"')
+  expect(html).toContain('<figcaption>Encoder</figcaption>')
+  expect(html).toContain(`src="${cdn}/reference.wav"`)
+  expect(html).toContain(`src="${cdn}/demo.mp4"`)
+  expect(html).toContain(`href="${original}#architecture"`)
+  expect(html).not.toMatch(
+    /autoplay|<iframe|Embedded chart|evil\.wav|<button|Unrelated control|onclick/
+  )
+})
+
 it('preserves Hunyuan research media and local footnotes with publisher-host restrictions', () => {
   const cdn = 'https://hy-model-ap-prod-1258344703.cos.ap-guangzhou.myqcloud.com'
   const body = renderArticleContent(
