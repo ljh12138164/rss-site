@@ -1103,6 +1103,19 @@ export const aiSources = [
     cronJobName: 'signal-ingest-hunyuan'
   },
   {
+    id: 'liquidai',
+    name: 'Liquid AI Blog',
+    code: 'LQ',
+    shortName: 'Liquid AI',
+    description: '端侧基础模型、推理工程与研究博客全文',
+    section: 'ai',
+    itemLimit: 20,
+    rsshubPath: '/liquidai/blog',
+    isArticle: true,
+    cronSchedule: '17 0,6,12,18 * * *',
+    cronJobName: 'signal-ingest-liquidai'
+  },
+  {
     id: 'lilian-weng',
     name: "Lil'Log",
     code: 'LW',
@@ -1943,6 +1956,7 @@ const cronSourceOrder: readonly SignalSourceId[] = [
   'lmsys',
   'allenai',
   'hunyuan',
+  'liquidai',
   'rust-blog',
   'go-blog',
   'svelte-blog',
