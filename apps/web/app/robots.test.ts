@@ -100,7 +100,7 @@ describe('robots and archive crawl controls', () => {
     })
   })
 
-  it('allows Cloudflare to refresh only public homepage and daily HTML in the background', async () => {
+  it('allows Cloudflare to refresh public list HTML in the background', async () => {
     const edgeCacheControl = 'Cloudflare-CDN-Cache-Control'
     const response = (path: string, headers?: Record<string, string>) =>
       unstable_getResponseFromNextConfig({
@@ -109,7 +109,20 @@ describe('robots and archive crawl controls', () => {
         headers
       })
 
-    for (const path of ['/', '/daily']) {
+    for (const path of [
+      '/',
+      '/latest',
+      '/daily',
+      '/ai',
+      '/technology',
+      '/news',
+      '/social',
+      '/finance',
+      '/games',
+      '/github',
+      '/skills',
+      '/ai/events'
+    ]) {
       const result = await response(path)
       expect(result.headers.get(edgeCacheControl)).toBe(
         'public, max-age=300, stale-while-revalidate=600'
@@ -120,10 +133,11 @@ describe('robots and archive crawl controls', () => {
     }
 
     for (const result of await Promise.all([
-      response('/?_rsc=abc'),
-      response('/daily', { rsc: '1' }),
-      response('/daily', { 'next-router-prefetch': '1' }),
-      response('/daily', { authorization: 'Bearer test' }),
+      response('/latest?_rsc=abc'),
+      response('/news', { rsc: '1' }),
+      response('/technology', { 'next-router-prefetch': '1' }),
+      response('/ai/events', { authorization: 'Bearer test' }),
+      response('/ai/events/archive?cursor=example'),
       response('/stats/api/send'),
       response('/reading-list')
     ])) {
