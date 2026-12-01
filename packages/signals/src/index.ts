@@ -1090,6 +1090,19 @@ export const aiSources = [
     cronJobName: 'signal-ingest-allenai'
   },
   {
+    id: 'hunyuan',
+    name: '腾讯混元 Research',
+    code: 'HY',
+    shortName: '混元',
+    description: '腾讯混元模型发布与研究文章全文',
+    section: 'ai',
+    itemLimit: 20,
+    rsshubPath: '/tencent/hunyuan/research',
+    isArticle: true,
+    cronSchedule: '16 0,6,12,18 * * *',
+    cronJobName: 'signal-ingest-hunyuan'
+  },
+  {
     id: 'lilian-weng',
     name: "Lil'Log",
     code: 'LW',
@@ -1929,6 +1942,7 @@ const cronSourceOrder: readonly SignalSourceId[] = [
   'huggingface',
   'lmsys',
   'allenai',
+  'hunyuan',
   'rust-blog',
   'go-blog',
   'svelte-blog',

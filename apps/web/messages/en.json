@@ -203,6 +203,7 @@
     "huggingface": "Full articles on open models, datasets, and machine learning engineering",
     "lmsys": "Full articles on open-source AI infrastructure, model serving, and inference optimization",
     "allenai": "Ai2 research articles on open models, datasets, and research findings",
+    "hunyuan": "Full articles on Tencent Hunyuan model releases and research",
     "lilian-weng": "In-depth engineering articles by a former OpenAI safety lead",
     "simon-willison": "Recent developments in LLMs for AI developers",
     "metr": "Research on AI model capabilities and safety evaluations",

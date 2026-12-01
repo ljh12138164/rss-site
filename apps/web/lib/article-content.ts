@@ -77,7 +77,11 @@ const BLOG_IMAGE_DOMAINS = [
   [/^https:\/\/huggingface\.co\/blog\//i, ['huggingface.co']],
   [/^https:\/\/(?:www\.)?lmsys\.org\/blog\//i, ['lmsys.org']],
   [/^https:\/\/miles\.radixark\.com\/blogs\//i, ['miles.radixark.com']],
-  [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']]
+  [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']],
+  [
+    /^https:\/\/hunyuan\.tencent\.com\/research\//i,
+    ['cdn-front.hy.tencent.com', 'hy-model-ap-prod-1258344703.cos.ap-guangzhou.myqcloud.com']
+  ]
 ] as const
 
 function articleMediaUrl(value: string | undefined, base: string, domains: readonly string[]) {
@@ -100,7 +104,11 @@ function hupuMediaUrl(value: string | undefined) {
 export function renderArticleContent(html: string, originalUrl: string, _section?: string) {
   if (Buffer.byteLength(html, 'utf8') > MAX_ARTICLE_HTML_BYTES) return ''
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
+  const isHunyuan = /^https:\/\/hunyuan\.tencent\.com\/research\//i.test(originalUrl)
   const blogImageDomains = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
+  const mediaUrl = isHupu
+    ? hupuMediaUrl
+    : (value: string | undefined) => articleMediaUrl(value, originalUrl, blogImageDomains ?? [])
   return sanitizeHtml(removeOpenAiContents(cleanFeedArticleHtml(html, originalUrl), originalUrl), {
     allowedTags: [
       'p',
@@ -137,15 +145,18 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       'td',
       'a',
       ...(isHupu || blogImageDomains ? ['img'] : []),
-      ...(isHupu ? ['video', 'source'] : []),
+      ...(isHupu || isHunyuan ? ['video', 'source'] : []),
+      ...(isHunyuan ? ['audio'] : []),
       ...(blogImageDomains ? ['figure', 'figcaption'] : []),
       ...MATHML_TAGS
     ],
     allowedAttributes: {
+      ...(isHunyuan ? { '*': ['id'] } : {}),
       a: ['href', 'rel', 'target', 'data-outbound'],
       code: ['class'],
       img: ['src', 'alt', 'loading', 'referrerpolicy'],
       video: ['src', 'poster', 'controls', 'preload', 'playsinline'],
+      audio: ['src', 'controls', 'preload'],
       source: ['src', 'type'],
       div: ['data-cctv-video', 'data-cctv-type', 'class'],
       th: ['colspan', 'rowspan', 'scope'],
@@ -202,6 +213,24 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       return classes.some((name) => KATEX_WRAPPER_CLASSES.has(name)) ? 'excludeTag' : false
     },
     transformTags: {
+      ...(isHunyuan
+        ? {
+            '*': (tag, attributes): sanitizeHtml.Tag => {
+              const { id, ...rest } = attributes
+              return {
+                tagName: tag,
+                attribs: /^fn(?:ref)?\d+(?::\d+)?$/.test(id ?? '') ? attributes : rest
+              }
+            },
+            audio: (_tag, attributes): sanitizeHtml.Tag => {
+              const src = mediaUrl(attributes.src)
+              return {
+                tagName: 'audio',
+                attribs: { controls: '', preload: 'none', ...(src ? { src } : {}) }
+              }
+            }
+          }
+        : {}),
       img: (_tag, attributes): sanitizeHtml.Tag => {
         const src = isHupu
           ? hupuMediaUrl(attributes.src)
@@ -215,10 +244,10 @@ export function renderArticleContent(html: string, originalUrl: string, _section
             : {}
         }
       },
-      ...(isHupu
+      ...(isHupu || isHunyuan
         ? {
             center: (_tag, attributes): sanitizeHtml.Tag => {
-              const src = hupuMediaUrl(attributes['data-gif'] || attributes['data-origin'])
+              const src = mediaUrl(attributes['data-gif'] || attributes['data-origin'])
               return src
                 ? {
                     tagName: 'img',
@@ -227,8 +256,8 @@ export function renderArticleContent(html: string, originalUrl: string, _section
                 : { tagName: 'div', attribs: {} }
             },
             video: (_tag, attributes): sanitizeHtml.Tag => {
-              const src = hupuMediaUrl(attributes.src)
-              const poster = hupuMediaUrl(attributes.poster)
+              const src = mediaUrl(attributes.src)
+              const poster = mediaUrl(attributes.poster)
               return {
                 tagName: 'video',
                 attribs: {
@@ -241,7 +270,7 @@ export function renderArticleContent(html: string, originalUrl: string, _section
               }
             },
             source: (_tag, attributes): sanitizeHtml.Tag => {
-              const src = hupuMediaUrl(attributes.src)
+              const src = mediaUrl(attributes.src)
               return { tagName: 'source', attribs: src ? { src } : {} }
             }
           }
@@ -256,6 +285,22 @@ export function renderArticleContent(html: string, originalUrl: string, _section
           const url = new URL(existingOutbound ?? href, originalUrl)
           if (!href || !['https:', 'http:'].includes(url.protocol) || url.username || url.password)
             throw new Error('Unsafe link')
+          if (isHunyuan && /^#fn(?:ref)?\d+(?::\d+)?$/.test(url.hash)) {
+            const article = new URL(originalUrl)
+            if (
+              url.origin === article.origin &&
+              url.pathname === article.pathname &&
+              url.search === article.search
+            ) {
+              return {
+                tagName: 'a',
+                attribs: {
+                  href: url.hash,
+                  ...(/^fnref\d+(?::\d+)?$/.test(attributes.id ?? '') ? { id: attributes.id } : {})
+                }
+              }
+            }
+          }
           return {
             tagName: 'a',
             attribs: {

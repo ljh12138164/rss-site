@@ -1,0 +1,35 @@
+{
+  "checkedAt": "2026-12-01T11:13:47.860Z",
+  "feedUrl": "https://rss.ljhboard.cn/tencent/hunyuan/research",
+  "outcomes": [
+    {
+      "language": "zh",
+      "items": 15,
+      "uniqueUrls": 15,
+      "authorsAndDates": 15,
+      "readableBodies": 15,
+      "images": 159,
+      "videos": 36,
+      "audio": 3,
+      "tables": 19,
+      "math": 376,
+      "footnotes": 93
+    },
+    {
+      "language": "en",
+      "items": 13,
+      "uniqueUrls": 13,
+      "authorsAndDates": 13,
+      "readableBodies": 13,
+      "images": 128,
+      "videos": 36,
+      "audio": 3,
+      "tables": 16,
+      "math": 341,
+      "footnotes": 88
+    }
+  ],
+  "manifestMatchesRegistry": true,
+  "releaseSqlVerified": true,
+  "productionDatabaseVerified": false
+}

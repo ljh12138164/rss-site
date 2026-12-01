@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-01 腾讯混元 Research
+
+- 分支 `feat/hunyuan-source`，目标 `master`，见 [分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fhunyuan-source)。配套 RSSHub 功能分支 `feat/tencent-hunyuan-research` 从上游 master 开发，已部署自建主实例 `6ef11a326d`，中英文 15/13 篇线上正文通过正式采集与阅读清洗。图表改用 JSON5 避免 Serverless raw-transfer 大缓冲区错误；400 项本地站点测试、构建和 RSSHub CI 通过，未创建上游 PR，无接受的范围外后续项。详见 [开发记录](docs/development/hunyuan-source.md)。下一步用户审核合并站点 PR，发布工作流完成 ECS 生产迁移、试抓与增量激活，再复核公开来源页和部署日志。
+
 ## 2026-11-30 Ai2 Research
 
 - 分支 `feat/allenai-source`，目标 `master`。AI 分区通过 `/allenai/blog` 抓取官方文章，20 篇真实样本通过入库前检查和正文渲染。合并发布后由生产门禁验证并激活。详见 [接入记录](docs/development/allenai-source.md)和[分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fallenai-source)。

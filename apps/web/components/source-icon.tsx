@@ -96,6 +96,7 @@ const brandIcons: Partial<Record<SignalSourceId, BrandIcon>> = {
 }
 
 const fileIcons: Partial<Record<SignalSourceId, FileIcon>> = {
+  hunyuan: { src: '/source-icons/hunyuan.svg' },
   chrome: { src: '/source-icons/chrome.svg' },
   bun: { src: '/source-icons/bun.svg' },
   geekpark: { src: '/source-icons/geekpark.svg' },
