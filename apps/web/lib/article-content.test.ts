@@ -171,6 +171,24 @@ it('keeps Ai2 article diagrams and captions from its publisher CDN', () => {
   expect(body).not.toContain('example.com')
 })
 
+it('keeps VGC figures and replaces YouTube embeds with watch links', () => {
+  const html =
+    '<figure><img src="/game.png"><figcaption>Screenshot</figcaption></figure>' +
+    '<img src="https://videogameschronicle.com.example.org/pixel">' +
+    '<iframe src="https://www.youtube-nocookie.com/embed/o0PrjF7u8ow?feature=oembed" title="Trailer"></iframe>' +
+    '<iframe src="https://www.youtube-nocookie.com.example.org/embed/o0PrjF7u8ow"></iframe>'
+  const body = renderArticleContent(html, 'https://www.videogameschronicle.com/news/example')
+
+  expect(body).toContain('src="https://www.videogameschronicle.com/game.png"')
+  expect(body).toContain('<figcaption>Screenshot</figcaption>')
+  expect(body).toContain('href="https://www.youtube.com/watch?v=o0PrjF7u8ow"')
+  expect(body).toContain('>Trailer</a>')
+  expect(body).not.toMatch(/<iframe|example\.org/)
+  expect(renderArticleContent(html, 'https://example.org/news/example')).not.toContain(
+    'youtube.com/watch'
+  )
+})
+
 it('keeps Liquid AI figures, audio, hosted video and original chart links', () => {
   const cdn = 'https://aypchzzf9pftwuto.public.blob.vercel-storage.com'
   const original = 'https://www.liquid.ai/blog/liquidcodec'

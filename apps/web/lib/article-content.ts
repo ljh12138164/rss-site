@@ -73,6 +73,7 @@ const MATHML_TAGS = [
 
 const KATEX_WRAPPER_CLASSES = new Set(['katex', 'katex-mathml', 'katex-display'])
 const LIQUID_AI_ARTICLE = /^https:\/\/(?:www\.)?liquid\.ai\/blog\//i
+const VGC_ARTICLE = /^https:\/\/www\.videogameschronicle\.com\/(?:news|guide|review|features)\//i
 
 const BLOG_IMAGE_DOMAINS = [
   [/^https:\/\/huggingface\.co\/blog\//i, ['huggingface.co']],
@@ -80,6 +81,7 @@ const BLOG_IMAGE_DOMAINS = [
   [/^https:\/\/miles\.radixark\.com\/blogs\//i, ['miles.radixark.com']],
   [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']],
   [LIQUID_AI_ARTICLE, ['liquid.ai', 'aypchzzf9pftwuto.public.blob.vercel-storage.com']],
+  [VGC_ARTICLE, ['videogameschronicle.com']],
   [
     /^https:\/\/hunyuan\.tencent\.com\/research\//i,
     ['cdn-front.hy.tencent.com', 'hy-model-ap-prod-1258344703.cos.ap-guangzhou.myqcloud.com']
@@ -108,6 +110,7 @@ export function renderArticleContent(html: string, originalUrl: string, _section
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
   const isHunyuan = /^https:\/\/hunyuan\.tencent\.com\/research\//i.test(originalUrl)
   const isLiquidAi = LIQUID_AI_ARTICLE.test(originalUrl)
+  const isVgc = VGC_ARTICLE.test(originalUrl)
   const supportsHostedMedia = isHunyuan || isLiquidAi
   const blogImageDomains = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
   const mediaUrl = isHupu
@@ -217,6 +220,27 @@ export function renderArticleContent(html: string, originalUrl: string, _section
       return classes.some((name) => KATEX_WRAPPER_CLASSES.has(name)) ? 'excludeTag' : false
     },
     transformTags: {
+      ...(isVgc
+        ? {
+            iframe: (tag, attributes): sanitizeHtml.Tag => {
+              const video =
+                /^https:\/\/www\.youtube-nocookie\.com\/embed\/([\w-]{11})(?:\?|$)/.exec(
+                  attributes.src ?? ''
+                )
+              if (!video) return { tagName: tag, attribs: {} }
+              return {
+                tagName: 'a',
+                attribs: {
+                  href: `https://www.youtube.com/watch?v=${video[1]}`,
+                  target: '_blank',
+                  rel: 'nofollow noopener noreferrer',
+                  'data-outbound': 'true'
+                },
+                text: attributes.title || 'YouTube'
+              }
+            }
+          }
+        : {}),
       ...(isLiquidAi
         ? {
             button: (tag, attributes): sanitizeHtml.Tag => ({

@@ -1593,7 +1593,7 @@ export const financeSources = [
   }
 ] as const
 
-// 游戏 Games (18)
+// 游戏 Games (19)
 export const gameSources = [
   {
     id: '3dmgame',
@@ -1828,6 +1828,19 @@ export const gameSources = [
     isArticle: true,
     cronSchedule: '22 5,11,17,23 * * *',
     cronJobName: 'signal-ingest-overkill'
+  },
+  {
+    id: 'vgc',
+    name: 'Video Games Chronicle',
+    code: 'VGC',
+    shortName: 'VGC',
+    description: '主机与 PC 游戏新闻、攻略、评测和专题，英文全文',
+    section: 'games',
+    itemLimit: 10,
+    rsshubPath: '/videogameschronicle/latest',
+    isArticle: true,
+    cronSchedule: '27 5,11,17,23 * * *',
+    cronJobName: 'signal-ingest-vgc'
   }
 ] as const
 
@@ -1993,6 +2006,7 @@ const cronSourceOrder: readonly SignalSourceId[] = [
   'rpgfan',
   'playstation-lifestyle',
   'overkill',
+  'vgc',
   'sherwood',
   'restofworld',
   'semafor',

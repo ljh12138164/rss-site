@@ -184,7 +184,8 @@ const fileIcons: Partial<Record<SignalSourceId, FileIcon>> = {
   aftermath: { src: '/source-icons/aftermath.webp' },
   rpgfan: { src: '/source-icons/rpgfan.webp' },
   'playstation-lifestyle': { src: '/source-icons/playstation-lifestyle.webp' },
-  overkill: { src: '/source-icons/overkill.webp' }
+  overkill: { src: '/source-icons/overkill.webp' },
+  vgc: { src: '/source-icons/vgc.png' }
 }
 
 export function SourceIcon({
