@@ -87,7 +87,8 @@ services:
       IMGPROXY_ALLOW_LINK_LOCAL_SOURCE_ADDRESSES: "false"
       IMGPROXY_ALLOW_PRIVATE_SOURCE_ADDRESSES: "false"
       IMGPROXY_USER_AGENT: "Mozilla/5.0 (compatible; RSSSiteImageProxy/1.0)"
-    mem_limit: 192m
+    mem_limit: 320m
+    memswap_limit: 512m
     healthcheck:
       test: ["CMD", "imgproxy", "health"]
       interval: 10s

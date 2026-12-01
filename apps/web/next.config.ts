@@ -73,7 +73,7 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: 'Cache-Control', value: PUBLIC_DYNAMIC_CACHE_CONTROL }]
       })),
-      ...['/', '/daily'].map((source) => ({
+      ...PUBLIC_DYNAMIC_CACHE_ROUTES.map((source) => ({
         source,
         missing: [
           ...[
