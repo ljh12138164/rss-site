@@ -75,7 +75,7 @@
 
 | 平台 | 首页 | RSSHub 上游 | 官网原生 RSS | 探测实证与复杂度说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Tencent Hunyuan Research（腾讯混元）**（AIHOT 参考） | `https://hunyuan.tencent.com/research` | 无（`tencent` 无混元研究子路由） | 无 | 国产前沿大模型研究高价值源（AIHOT 为 `json_list`）；首页 `200`（`6,886` B SPA 壳，静态 bundle 入口暂未直接暴露研究列表接口），需用浏览器抓包定位研究页动态 chunk 接口后方可开发。 |
+| **Tencent Hunyuan Research（腾讯混元）**（AIHOT 参考） | `https://hunyuan.tencent.com/research` | 已实现 `/tencent/hunyuan/research/:lang?`，上游提交由用户操作 | 无 | 2026-12-01 匿名官方 `publicList` / `publicDetail` API 实测 200；不使用会漏两篇模型发布的 `needFilter=true`。中文 15 篇、英文 13 篇，扩展 Markdown / TOML 卡片转全文，保留 MathML、表格、代码、脚注及音视频；配套站点 `feat/hunyuan-source`，详见 [开发记录](../development/hunyuan-source.md)。 |
 | **篝火营地** | `https://gouhuo.qq.com/` | 无（`gouhuo` 缺失） | 无 | 首页 `200`（`217,140` 字节），`/news` 返回 `404`，首页静态 HTML 缺少直达文章链接，需排查后端 API。 |
 
 ---

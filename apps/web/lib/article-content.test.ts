@@ -170,3 +170,25 @@ it('keeps Ai2 article diagrams and captions from its publisher CDN', () => {
   expect(body).toContain('<figcaption>Benchmark</figcaption>')
   expect(body).not.toContain('example.com')
 })
+
+it('preserves Hunyuan research media and local footnotes with publisher-host restrictions', () => {
+  const cdn = 'https://hy-model-ap-prod-1258344703.cos.ap-guangzhou.myqcloud.com'
+  const body = renderArticleContent(
+    `<figure><img src="${cdn}/plot.png"><figcaption>Benchmark</figcaption></figure>` +
+      `<video autoplay src="${cdn}/demo.mp4" poster="${cdn}/poster.png"></video>` +
+      `<audio autoplay controls><source src="${cdn}/sample.wav" type="audio/wav"></audio>` +
+      '<sup><a href="https://hunyuan.tencent.com/research/hybiobench?langVersion=zh#fn1" id="fnref1">1</a></sup><ol><li id="fn1">Reference <a href="#fnref1">↩</a></li></ol>' +
+      '<img src="https://myqcloud.com.example.com/pixel"><video src="https://example.com/evil.mp4"></video>' +
+      '<audio src="javascript:alert(1)"></audio><p id="admin">Safe text</p>',
+    'https://hunyuan.tencent.com/research/hybiobench?langVersion=zh'
+  )
+  expect(body).toContain(`src="${cdn}/plot.png"`)
+  expect(body).toContain(`src="${cdn}/demo.mp4"`)
+  expect(body).toContain(`poster="${cdn}/poster.png"`)
+  expect(body).toContain(`src="${cdn}/sample.wav"`)
+  expect(body).toContain('href="#fn1" id="fnref1"')
+  expect(body).toContain('<li id="fn1">')
+  expect(body).toContain('href="#fnref1"')
+  expect(body).not.toMatch(/autoplay|example\.com|javascript:|id="admin"|data-outbound/)
+  expect(renderArticleContent(body, 'https://hunyuan.tencent.com/research/hybiobench')).toBe(body)
+})
