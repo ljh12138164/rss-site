@@ -756,6 +756,12 @@
     "path": "/cron/signals/overkill"
   },
   {
+    "source": "vgc",
+    "name": "signal-ingest-vgc",
+    "schedule": "27 5,11,17,23 * * *",
+    "path": "/cron/signals/vgc"
+  },
+  {
     "source": "sherwood",
     "name": "signal-ingest-sherwood",
     "schedule": "23 5,11,17,23 * * *",

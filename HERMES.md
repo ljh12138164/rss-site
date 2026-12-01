@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-02 Video Games Chronicle
+
+- 分支 `feat/vgc-source`，目标 `master`，见 [分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fvgc-source)。VGC 使用自建 RSSHub 的 `/videogameschronicle/latest` 接入游戏分区，10 篇真实样本通过采集与阅读验证，详见 [接入记录](docs/development/vgc-source.md)。合并后由生产发布门禁试抓并激活。
+
 ## 2026-12-01 Liquid AI Blog
 
 - 分支 `feat/liquidai-source`，目标 `master`。自建主实例已发布上游合入的 Liquid AI 路由，站点接入 AI 分区并修复 4 MiB 正文引发的 PostgreSQL 索引验收中断。详见 [接入记录](docs/development/liquidai-source.md)与[分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fliquidai-source)。

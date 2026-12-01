@@ -22,11 +22,11 @@ import {
 } from './index.js'
 
 describe('@rss-site/signals', () => {
-  it('defines 7 sections and 131 sources', () => {
+  it('defines 7 sections and 132 sources', () => {
     expect(signalSections).toHaveLength(7)
     expect(listSignalSections()).toHaveLength(7)
-    expect(signalSources).toHaveLength(131)
-    expect(SIGNAL_CRON_JOBS).toHaveLength(131)
+    expect(signalSources).toHaveLength(132)
+    expect(SIGNAL_CRON_JOBS).toHaveLength(132)
   })
 
   it('correctly maps all section counts', () => {
@@ -37,7 +37,7 @@ describe('@rss-site/signals', () => {
     expect(aiSources).toHaveLength(34)
     expect(socialSources).toHaveLength(12)
     expect(financeSources).toHaveLength(13)
-    expect(gameSources).toHaveLength(18)
+    expect(gameSources).toHaveLength(19)
   })
 
   it('retrieves source and section by id', () => {
@@ -100,6 +100,7 @@ describe('@rss-site/signals', () => {
     expect(isSignalSourceId('rpgfan')).toBe(true)
     expect(isSignalSourceId('playstation-lifestyle')).toBe(true)
     expect(isSignalSourceId('overkill')).toBe(true)
+    expect(isSignalSourceId('vgc')).toBe(true)
     expect(isSignalSourceId('chuapp')).toBe(true)
     expect(isSignalSourceId('80lv')).toBe(true)
     expect(isSignalSourceId('invalid')).toBe(false)
@@ -141,6 +142,9 @@ describe('@rss-site/signals', () => {
     )
     expect(resolveSignalFeedUrl(getSignalSource('80lv'), 'https://rss.ljhboard.cn')).toBe(
       'https://rss.ljhboard.cn/80lv/articles?limit=30'
+    )
+    expect(resolveSignalFeedUrl(getSignalSource('vgc'), 'https://rss.ljhboard.cn')).toBe(
+      'https://rss.ljhboard.cn/videogameschronicle/latest'
     )
     expect(resolveSignalFeedUrl(getSignalSource('kimi'), 'https://rss.ljhboard.cn')).toBe(
       'https://rss.ljhboard.cn/kimi/blog'
