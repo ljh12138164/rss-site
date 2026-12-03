@@ -88,7 +88,7 @@ export async function decideNews(
   const result = await request(
     'chat/completions',
     {
-      model: 'qwen3.5-4b-chat',
+      model: 'qwen3.5-9b',
       temperature: 0,
       max_tokens: 160,
       chat_template_kwargs: { enable_thinking: false },
