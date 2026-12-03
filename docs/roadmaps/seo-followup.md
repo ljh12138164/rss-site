@@ -1,5 +1,7 @@
 # SEO 后续路线图
 
+2026 年 12 月 3 日线上审计的待办和验收标准见 [RSS Site SEO 审计后续路线图](rss-site-seo-audit-followup.md)。
+
 ## Context
 
 实现与验证：[SEO 与 AI 时间轴来源优化](../development/seo-followup.md)。本轮技术改动已完成；下面是需上线或编辑数据才能评估的后续工作。
