@@ -22,7 +22,6 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 CHUNK_SIZE = 20 * 1024 * 1024
 MAX_STORAGE = 800 * 1024 * 1024
-KEEP = 5
 
 
 def protected_file(path):
@@ -156,7 +155,7 @@ def backup(storage, key, container):
         storage.delete(uploaded)
         raise
     # Publish manifest last; prune only after the new archive is complete.
-    for old_snapshot, _ in existing[:max(0, len(existing) + 1 - KEEP)]:
+    for old_snapshot, _ in existing:
         old = json.loads(storage.get(old_snapshot + '/manifest.json'))
         storage.delete([p['name'] for p in manifest_parts(old, old_snapshot)]
                        + [old_snapshot + '/manifest.json'])

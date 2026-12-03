@@ -50,7 +50,7 @@ Daily backups and retention must be configured and restore-tested before product
 
 ## Encrypted offsite backups
 
-`deploy/server/postgres-backup.py` streams `pg_dump` into authenticated AES-256-GCM chunks of at most 20 MiB before uploading to the private Supabase Storage bucket `postgres-backups`. The manifest is uploaded last. Failed dumps remove their partial uploads; existing complete snapshots are retained. Keep the latest five complete snapshots and refuse uploads exceeding an 800 MiB combined archive budget. No plaintext dump is written during backup.
+`deploy/server/postgres-backup.py` streams `pg_dump` into authenticated AES-256-GCM chunks of at most 20 MiB before uploading to the private Supabase Storage bucket `postgres-backups`. The manifest is uploaded last. Failed dumps remove their partial uploads; existing complete snapshots are retained. Keep one complete snapshot. After the new dump finishes and the uploaded manifest is read back successfully, remove the previous complete snapshots and their parts. The 800 MiB combined archive budget also applies while old and new archives coexist. An unsuccessful backup leaves the previous recovery point available. No plaintext dump is written during backup.
 
 The archive covers the complete business database, including extension definitions and Cron configuration. A dump filtered to `public`/`private` omits dependencies needed by Cron views and cannot replace this full archive.
 
@@ -72,4 +72,4 @@ The timer runs at 03:00 Asia/Shanghai (19:00 UTC the preceding day). A successfu
 
 Because recovery uses `--no-acl`, reapply the versioned Cron migration before application access or scheduling is enabled; this revokes the extensions' default public privileges. Grant the application role access only to business tables, excluding `private.business_cron_*` tables and administrative functions. Verify it cannot read scheduler credentials or access the `net` schema. Keep `cron.launch_active_jobs=off` until the restored application and source acceptance have passed.
 
-`python deploy/server/test-postgres-backup.py` checks multipart encryption/decryption, ciphertext corruption, authentication failure, output overwrite protection, incomplete dump cleanup, five-snapshot retention, and storage-budget enforcement. These tests do not replace the real Storage upload and PostgreSQL restore gate.
+`python deploy/server/test-postgres-backup.py` checks multipart encryption/decryption, ciphertext corruption, authentication failure, output overwrite protection, incomplete dump cleanup, migration from five complete snapshots to one recoverable snapshot, and storage-budget enforcement. These tests do not replace the real Storage upload and PostgreSQL restore gate.

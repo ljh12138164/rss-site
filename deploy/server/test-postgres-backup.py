@@ -117,17 +117,30 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(output.read_bytes(), b'existing')
 
     def test_failed_dump_removes_partial_upload_and_preserves_prior_backup(self):
-        self.archive()
+        previous = self.archive()
         before = dict(self.storage.objects)
         with self.assertRaisesRegex(RuntimeError, 'pg_dump'):
             self.archive(code=1)
         self.assertEqual(self.storage.objects, before)
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'previous.dump'
+            self.restore(previous, output)
+            self.assertEqual(output.read_bytes(), self.payload)
 
-    def test_retention_keeps_five_complete_archives(self):
-        for _ in range(7):
+    def test_first_success_replaces_five_prior_snapshots_with_one_restorable_archive(self):
+        legacy = {}
+        for _ in range(5):
+            self.storage = MemoryStorage()
             self.archive()
-        with patch.object(BACKUP, 'CHUNK_SIZE', 64):
-            self.assertEqual(len(BACKUP.existing_backups(self.storage)), 5)
+            legacy.update(self.storage.objects)
+        self.storage.objects = legacy
+        self.payload += b'new data'
+        snapshot = self.archive()
+        self.assertEqual({name.split('/')[0] for name in self.storage.objects}, {snapshot})
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / 'latest.dump'
+            self.restore(snapshot, output)
+            self.assertEqual(output.read_bytes(), self.payload)
 
     def test_storage_budget_failure_preserves_existing_archive(self):
         self.archive()
