@@ -14,6 +14,8 @@ import {
 
 export async function proxy(request: NextRequest) {
   const [section, sourceId, encodedSlug] = request.nextUrl.pathname.split('/').filter(Boolean)
+  if (section === 'news' && sourceId === 'events') return NextResponse.next()
+
   if (section === 'daily') {
     let status = 404
     try {

@@ -21,6 +21,7 @@ import type { SignalSource } from '../lib/technology-sources'
 import { isPlaceholderZhihuAuthor } from '../lib/zhihu-qa'
 import { ArticleBookmarkButton } from './article-bookmark-button'
 import { ArticleHistoryTracker } from './article-history-tracker'
+import { ArticleNewsEvent } from './article-news-event'
 import { ArticleSummary } from './article-summary'
 import { ArticleTranslation } from './article-translation'
 import { BilibiliVideo } from './bilibili-video'
@@ -264,6 +265,7 @@ export function ArticleReader({
             </a>
           </div>
         </footer>
+        {section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
         {related.length > 0 && (
           <section
             className="mt-6 border-t border-border pt-6"

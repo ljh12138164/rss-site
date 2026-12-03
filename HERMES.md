@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-03 新闻事件全量分析
+
+- 分支 `feat/news-event-timelines`，目标 `master`。首次发布将新闻区全部存量入队，之后继续处理新增或修订稿。交付与验收见[开发记录](docs/development/news-event-timelines.md)。合并后查看后台分析进度、模型重试和待审事件。
+
 ## 2026-12-02 Video Games Chronicle
 
 - 分支 `feat/vgc-source`，目标 `master`，见 [分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fvgc-source)。VGC 使用自建 RSSHub 的 `/videogameschronicle/latest` 接入游戏分区，10 篇真实样本通过采集与阅读验证，详见 [接入记录](docs/development/vgc-source.md)。合并后由生产发布门禁试抓并激活。

@@ -12,6 +12,7 @@ import {
   retainBusinessData,
   retainHotRankingGenerations
 } from './business-maintenance'
+import { processNewsEventBatch, retainNewsEventCache } from './news-event-processing'
 import { matchesServiceToken } from './service-auth'
 
 function database() {
@@ -58,7 +59,15 @@ export function ingestionApp() {
     if (!matchesServiceToken(c.req.raw, process.env.CRON_SECRET))
       return c.json({ error: 'Unauthorized' }, 401)
     try {
-      if (c.req.param('task') === 'retention') return c.json(await retainBusinessData())
+      if (c.req.param('task') === 'news-events') {
+        const batch = await processNewsEventBatch()
+        return c.json(batch, batch.retries ? 503 : 200)
+      }
+      if (c.req.param('task') === 'retention') {
+        const result = await retainBusinessData()
+        if (result.status === 'retained') await retainNewsEventCache()
+        return c.json(result)
+      }
       if (c.req.param('task') === 'hot-ranking-log-retention')
         return c.json(await retainHotRankingGenerations())
       if (c.req.param('task') === 'publication-outbox')

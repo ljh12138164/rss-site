@@ -786,6 +786,11 @@
     "path": "/cron/signals/supabase"
   },
   {
+    "source": "news-events",
+    "schedule": "* * * * *",
+    "path": "/cron/maintenance/news-events"
+  },
+  {
     "source": "retention",
     "schedule": "30 5 * * *",
     "path": "/cron/maintenance/retention"

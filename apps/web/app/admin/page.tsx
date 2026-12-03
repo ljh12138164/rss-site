@@ -19,6 +19,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { ActionButton } from '../../components/action-button'
 import { ArticleEditor } from '../../components/article-editor'
 import { IngestionDashboard } from '../../components/ingestion-dashboard'
+import { NewsEventReview } from '../../components/news-event-review'
 import { createAdminBrowserClient } from '../../lib/admin-supabase'
 import type { AppType } from '../../lib/hono-app'
 import { cn } from '../../lib/utils'
@@ -320,8 +321,9 @@ export default function AdminPage() {
             </section>
           )}
           {session && isAdmin && (
-            <div id="collection" className="scroll-mt-6">
+            <div id="collection" className="scroll-mt-6 space-y-6">
               <IngestionDashboard key={session.user.id} token={session.access_token} />
+              <NewsEventReview key={`events-${session.user.id}`} token={session.access_token} />
             </div>
           )}
           {session && isAdmin && (

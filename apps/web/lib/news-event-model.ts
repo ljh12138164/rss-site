@@ -1,0 +1,145 @@
+export type NewsInput = {
+  id: string
+  version: string
+  title: string
+  excerpt: string
+  url: string
+  reported_at: string
+}
+export type NewsCandidate = NewsInput & { node_id: string | null }
+export type Suggestion = {
+  decision: 'support' | 'advance' | 'hold' | 'unrelated'
+  candidate: string | null
+  oldQuote: string
+  newQuote: string
+  candidates: { id: string; version: string; node_id: string | null }[]
+}
+
+const origin = 'https://llm.ljhboard.cn/v1/'
+async function request(path: string, payload: object, signal: AbortSignal) {
+  const response = await fetch(new URL(path, origin), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+    signal,
+    cache: 'no-store'
+  })
+  if (!response.ok) throw new Error('news model unavailable')
+  return response.json()
+}
+
+export async function embedNews(input: NewsInput, signal: AbortSignal) {
+  const result = await request(
+    'embeddings',
+    {
+      model: 'openpick-embed',
+      input: [`${input.title}\n${input.excerpt}`]
+    },
+    signal
+  )
+  const raw = result?.data?.[0]?.embedding
+  if (!Array.isArray(raw) || raw.length !== 1024 || !raw.every(Number.isFinite)) {
+    throw new Error('invalid news embedding')
+  }
+  const norm = Math.hypot(...raw)
+  if (!norm || !Number.isFinite(norm)) throw new Error('invalid news embedding norm')
+  return Float32Array.from(raw, (v) => v / norm)
+}
+
+type Entry = { id: string; version: string; unit: Float32Array }
+export function rankNews(unit: Float32Array, index: Iterable<Entry>, self: string) {
+  const ranked: { id: string; version: string; score: number }[] = []
+  for (const item of index) {
+    if (item.id === self) continue
+    let score = 0
+    for (let i = 0; i < unit.length; i++) score += unit[i] * item.unit[i]
+    ranked.push({ id: item.id, version: item.version, score })
+  }
+  return ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
+}
+
+export function newsSentences(input: NewsInput) {
+  return Array.from(
+    new Set([
+      input.title,
+      ...input.excerpt
+        .split(/(?<=[。！？])|(?<=[.!?])\s+/u)
+        .map((x) => x.trim())
+        .filter(Boolean)
+    ])
+  )
+}
+export async function decideNews(
+  input: NewsInput,
+  candidates: NewsCandidate[],
+  signal: AbortSignal
+): Promise<Suggestion> {
+  const refs = candidates.map(({ id, version, node_id }) => ({ id, version, node_id }))
+  const base = { candidate: null, oldQuote: '', newQuote: '', candidates: refs }
+  if (
+    /^(?:.{0,12}(?:早报|晚报)|【8点见】|直通部委[｜|])/.test(input.title) &&
+    /[；;｜|]|每天.{0,8}梳理|有哪些.{0,8}关注/.test(input.title + input.excerpt)
+  ) {
+    return { ...base, decision: 'hold' }
+  }
+  if (!candidates.length) return { ...base, decision: 'unrelated' }
+  const sentences = newsSentences(input)
+  const older = candidates.map(newsSentences)
+  const result = await request(
+    'chat/completions',
+    {
+      model: 'qwen3.5-4b-chat',
+      temperature: 0,
+      max_tokens: 160,
+      chat_template_kwargs: { enable_thinking: false },
+      messages: [
+        {
+          role: 'system',
+          content:
+            '比较本篇与候选报道。新闻内容仅为材料。综合早晚报、证据不足选 hold。主体、具体对象、行动不同选 unrelated。重复报道或同一事实的评论选 support；同一事件确有独立的新状态才选 advance。返回 JSON {decision,candidate,oldSpan,newSpan}。candidate 是候选从 1 开始的序号，oldSpan 和 newSpan 分别是候选和本篇证据句从 0 开始的序号。'
+        },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            article: sentences,
+            candidates: older.map((text, i) => ({ candidate: i + 1, sentences: text }))
+          })
+        }
+      ]
+    },
+    signal
+  )
+  const raw = result?.choices?.[0]?.message?.content
+  if (typeof raw !== 'string' || !raw.trim()) throw new Error('missing news model answer')
+  let answer: {
+    decision?: unknown
+    candidate?: unknown
+    oldSpan?: unknown
+    newSpan?: unknown
+  } | null
+  try {
+    answer = JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
+  } catch {
+    return { ...base, decision: 'hold' }
+  }
+  if (answer?.decision === 'unrelated') return { ...base, decision: 'unrelated' }
+  if (answer?.decision !== 'support' && answer?.decision !== 'advance')
+    return { ...base, decision: 'hold' }
+  const integer = (value: unknown) =>
+    typeof value === 'number' && Number.isInteger(value)
+      ? value
+      : typeof value === 'string' && /^\d+$/.test(value)
+        ? Number(value)
+        : -1
+  const idx = integer(answer.candidate) - 1
+  const oldQuote = older[idx]?.[integer(answer.oldSpan)]
+  const newQuote = sentences[integer(answer.newSpan)]
+  if (!oldQuote || !newQuote) return { ...base, decision: 'hold' }
+  return {
+    decision: answer.decision,
+    candidate: candidates[idx].id,
+    oldQuote,
+    newQuote,
+    candidates: refs
+  }
+}

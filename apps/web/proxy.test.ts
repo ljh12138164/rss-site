@@ -75,6 +75,14 @@ describe('technology source proxy', () => {
     expect(wrongSection.status).toBe(404)
   })
 
+  it.each(['/news/events', '/news/events/550e8400-e29b-41d4-a716-446655440000'])(
+    'passes %s to the news event routes',
+    async (path) => {
+      const response = await proxy(new NextRequest(`https://example.com${path}`))
+      expect(response.headers.get('x-middleware-next')).toBe('1')
+    }
+  )
+
   it('301-redirects multi-encoded article slugs to the canonical single-encoded URL before DB lookup', async () => {
     vi.mocked(getContentStatus).mockClear()
     const id = '550e8400-e29b-41d4-a716-446655440000'
