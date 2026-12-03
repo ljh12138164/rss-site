@@ -21,6 +21,12 @@ describe('production ingestion acceptance endpoint', () => {
     vi.resetAllMocks()
   })
   afterEach(() => vi.unstubAllEnvs())
+  it('requires a service token for the full news processing queue', async () => {
+    const response = await ingestionApp().request('/cron/maintenance/news-events', {
+      method: 'POST'
+    })
+    expect(response.status).toBe(401)
+  })
   function request(source: string, body: unknown, token = 'test-cron') {
     return ingestionApp().request(`/cron/verify/${source}`, {
       method: 'POST',

@@ -85,7 +85,7 @@
 ### Supabase Storage 备份
 
 - 用户确认使用 Supabase 私有存储桶，不新增 OSS 服务
-- `postgres-backup.py` 将 pg_dump 流加密为最多 20 MiB 的 AES-256-GCM 分块，manifest 最后上传；保留最新 5 份完整快照，总加密文件预算 800 MiB，失败保留已有完整备份
+- `postgres-backup.py` 将 pg_dump 流加密为最多 20 MiB 的 AES-256-GCM 分块，manifest 最后上传；迁移时保留 5 份完整快照，现行策略见[备份说明](../../deploy/postgres/README.md)，总加密文件预算 800 MiB，失败保留已有完整备份
 - 密钥独立于数据库与 Storage 保存；同时需要异机保留 MAINTENANCE_ENCRYPTION_KEY 以恢复 Cookie 状态
 - timer 计划每日北京时间 03:00；真实上传、下载和独立 PostgreSQL 18 恢复核对通过后才允许启用
 - 本地备份回归 7 项通过：分块恢复、损坏检测、认证失败、拒绝覆盖输出、导出失败清理、5 份保留和空间预算

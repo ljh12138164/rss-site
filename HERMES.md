@@ -1,5 +1,10 @@
 # HERMES
 
+## 2026-12-03 新闻事件全量分析
+
+- 分支 `feat/news-event-timelines`，目标 `master`，见 [PR #148](https://github.com/ljh12138164/rss-site/pull/148)。首次发布将新闻区全部存量入队，之后继续处理新增或修订稿。交付与验收见[开发记录](docs/development/news-event-timelines.md)。合并后查看后台分析进度、模型重试和待审事件。
+- ECS 的 PostgreSQL 备份已切换为保留一份，现有快照 `20261203T100234Z-78d465f325b0` 已下载解密并核对 SHA-256。每天北京时间 03:00 继续执行。
+
 ## 2026-12-02 Video Games Chronicle
 
 - 分支 `feat/vgc-source`，目标 `master`，见 [分支 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Fvgc-source)。VGC 使用自建 RSSHub 的 `/videogameschronicle/latest` 接入游戏分区，10 篇真实样本通过采集与阅读验证，详见 [接入记录](docs/development/vgc-source.md)。合并后由生产发布门禁试抓并激活。

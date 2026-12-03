@@ -4,6 +4,7 @@ console.log(
   JSON.stringify(
     [
       ...SIGNAL_CRON_JOBS.map((job) => ({ ...job, path: `/cron/signals/${job.source}` })),
+      { source: 'news-events', schedule: '* * * * *', path: '/cron/maintenance/news-events' },
       { source: 'retention', schedule: '30 5 * * *', path: '/cron/maintenance/retention' },
       {
         source: 'hot-ranking-log-retention',

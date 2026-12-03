@@ -26,7 +26,7 @@ ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 \
     NEXT_TELEMETRY_DISABLED=1 \
     MT_CONFIG_DIR=/app/data/mtran/config \
     MT_MODEL_DIR=/app/data/mtran/models
-RUN mkdir -p /app/data/mtran/config /app/data/mtran/models && chown -R bun:bun /app
+RUN mkdir -p /app/data/news-event-vectors /app/data/mtran/config /app/data/mtran/models && chown -R bun:bun /app
 COPY --from=builder --chown=bun:bun /app/apps/web/.next/standalone ./
 COPY --from=builder --chown=bun:bun /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder --chown=bun:bun /app/apps/web/public ./apps/web/public

@@ -10,7 +10,7 @@ export function createAdminBrowserClient() {
   return browserClient
 }
 
-export async function getAdminDataClient(authorization: string | undefined) {
+export async function getAdminIdentity(authorization: string | undefined) {
   const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : null
   if (!token || !url || !key) return null
   const client = createClient(url, key, {
@@ -19,5 +19,9 @@ export async function getAdminDataClient(authorization: string | undefined) {
   })
   const { data, error } = await client.auth.getUser(token)
   if (error || data.user?.app_metadata?.role !== 'article_admin') return null
-  return client
+  return { client, userId: data.user.id }
+}
+
+export async function getAdminDataClient(authorization: string | undefined) {
+  return (await getAdminIdentity(authorization))?.client ?? null
 }

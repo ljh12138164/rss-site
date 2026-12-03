@@ -6,7 +6,7 @@ import { validator } from 'hono/validator'
 import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { isReportDate, shanghaiDate } from '../../../shared/daily-report'
 import { validSkillId } from '../../../shared/skills'
-import { getAdminDataClient } from './admin-supabase'
+import { getAdminDataClient, getAdminIdentity } from './admin-supabase'
 import { getEvent, getEventPage, parseEventCursor, validEventSlug } from './ai-events'
 import { articleSource } from './article-route'
 import type { SearchArticle } from './article-search'
@@ -36,6 +36,7 @@ import {
   parseArticleFilter,
   parseHomeCursor
 } from './home-articles'
+import { listNewsEvents, newsEventQueue, resolveSuggestion } from './news-event-repository'
 import { getNewsArticle } from './signal-article'
 import { isSiteLocale } from './site-locale'
 
@@ -409,6 +410,50 @@ export const app = new Hono()
     } catch {
       return c.json({ error: 'Failed to revalidate' }, 500)
     }
+  })
+  .get('/news/events/article/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!uuidPattern.test(id)) return c.json({ error: 'invalid_article' }, 400)
+    const rows = await listNewsEvents(id)
+    c.header('Cache-Control', 'public, max-age=60')
+    return c.json({ items: rows.map(({ id, title }) => ({ id, title })) })
+  })
+  .get('/admin/news-event-suggestions', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    if (!(await getAdminDataClient(c.req.header('authorization'))))
+      return c.json({ error: 'Unauthorized' }, 401)
+    return c.json(await newsEventQueue())
+  })
+  .post('/admin/news-event-suggestions/:id/resolve', async (c) => {
+    const admin = await getAdminIdentity(c.req.header('authorization'))
+    if (!admin) return c.json({ error: 'Unauthorized' }, 401)
+    const id = c.req.param('id')
+    const body = await c.req.json().catch(() => null)
+    if (
+      !uuidPattern.test(id) ||
+      !body ||
+      !['dismiss', 'support', 'advance', 'retry'].includes(body.action) ||
+      typeof body.version !== 'string' ||
+      !/^\d+$/.test(body.version)
+    )
+      return c.json({ error: 'invalid_input' }, 400)
+    if (
+      body.action === 'advance' &&
+      (typeof body.fact !== 'string' || !body.fact.trim() || body.fact.length > 500)
+    )
+      return c.json({ error: 'invalid_fact' }, 400)
+    if (
+      ['advance', 'support'].includes(body.action) &&
+      (typeof body.candidate !== 'string' ||
+        !uuidPattern.test(body.candidate) ||
+        !Number.isInteger(body.oldSpan) ||
+        !Number.isInteger(body.newSpan))
+    )
+      return c.json({ error: 'invalid_candidate' }, 400)
+    const result = await resolveSuggestion(id, body, admin.userId)
+    if (result === 'invalid') return c.json({ error: result }, 400)
+    if (result === 'conflict') return c.json({ error: result }, 409)
+    return c.json({ status: result })
   })
   .get('/admin/ingestion', async (c) => {
     c.header('Cache-Control', 'no-store')
