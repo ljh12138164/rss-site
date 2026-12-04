@@ -25,7 +25,7 @@ export async function generateMetadata(props: Props) {
   return {
     ...createPageMetadata({
       title: '新闻事件时间线',
-      description: '按时间查看已核验的新闻进展、原文证据和相关报道。',
+      description: '按时间查看新闻进展、原文摘录和相关报道。',
       path: page === 1 ? '/news/events' : `/news/events?page=${page}`
     }),
     robots: { index: events.length > 0, follow: true }

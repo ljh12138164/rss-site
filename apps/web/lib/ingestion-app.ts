@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto'
 import { getSignalSource } from '@rss-site/signals'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { revalidatePath, revalidateTag } from 'next/cache'
+import { after } from 'next/server'
 import { configureApp } from '../../../server/api/src/http-app'
 import { runIngestionPipeline } from '../../../server/api/src/ingestion/pipeline'
 import { fetchMcpNews } from '../../../server/api/src/mcp/service'
@@ -12,6 +15,7 @@ import {
   retainBusinessData,
   retainHotRankingGenerations
 } from './business-maintenance'
+import { publishContent } from './content-publication'
 import { processNewsEventBatch, retainNewsEventCache } from './news-event-processing'
 import { matchesServiceToken } from './service-auth'
 
@@ -61,6 +65,21 @@ export function ingestionApp() {
     try {
       if (c.req.param('task') === 'news-events') {
         const batch = await processNewsEventBatch()
+        if (batch.advanced) {
+          revalidatePath('/news/events')
+          revalidateTag('sitemap', { expire: 0 })
+          const publicationId = randomUUID()
+          after(async () => {
+            try {
+              await publishContent(
+                ['/news/events', '/sitemap.xml', '/sitemap/shard-0.xml'],
+                publicationId
+              )
+            } catch {
+              console.warn('News event cache refresh failed', publicationId)
+            }
+          })
+        }
         return c.json(batch, batch.retries ? 503 : 200)
       }
       if (c.req.param('task') === 'retention') {

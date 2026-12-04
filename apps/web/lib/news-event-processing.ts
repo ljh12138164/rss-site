@@ -7,15 +7,18 @@ import { getBusinessDatabase } from './business-db'
 import {
   decideNews,
   embedNews,
+  isNewsRoundup,
   type NewsCandidate,
   type NewsInput,
   rankNews,
+  type Suggestion,
   summarizeNews
 } from './news-event-model'
+import { linkNewsEvent } from './news-event-repository'
 
 type Job = NewsInput & { token: string }
 type VectorEntry = { id: string; version: string; unit: Float32Array }
-type WorkOutcome = 'completed' | 'repaired' | 'summarized' | 'retries' | 'skipped'
+type WorkOutcome = 'completed' | 'advanced' | 'repaired' | 'summarized' | 'retries' | 'skipped'
 const vectors = new Map<string, VectorEntry>()
 let lastSequence = '0'
 
@@ -94,6 +97,7 @@ async function claimNews() {
 }
 
 async function candidatesFor(input: Job, unit: Float32Array) {
+  if (isNewsRoundup(input)) return []
   const sql = getBusinessDatabase().client
   const grouped = new Set<string>()
   const candidates: NewsCandidate[] = []
@@ -101,8 +105,9 @@ async function candidatesFor(input: Job, unit: Float32Array) {
   for (let offset = 0; offset < ranked.length; offset += 12) {
     const best = ranked.slice(offset, offset + 12)
     const rows = await sql<
-      NewsCandidate[]
-    >`select i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at,e.node_id
+      (NewsCandidate & { earlier: boolean })[]
+    >`select i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at,e.node_id,
+      (i.reported_at,i.id)<(${input.reported_at}::timestamptz,${input.id}::uuid) as earlier
       from private.news_event_inputs i left join private.news_event_evidence e on e.input_id=i.id and e.version=i.version
       where i.id in ${sql(best.map((x) => x.id))} and i.status not in ('withdrawn','pending','running')`
     const byId = new Map(rows.map((x) => [x.id, x]))
@@ -112,6 +117,7 @@ async function candidatesFor(input: Job, unit: Float32Array) {
         vectors.delete(hit.id)
         continue
       }
+      if (!row.earlier || isNewsRoundup(row)) continue
       const key = row.node_id ?? row.id
       if (!grouped.has(key)) {
         grouped.add(key)
@@ -199,17 +205,20 @@ async function processTimeline(signal: AbortSignal): Promise<WorkOutcome | undef
     const { key, unit } = await cachedEmbedding(input, signal)
     const candidates = await candidatesFor(input, unit)
     const suggestion = await decideNews(input, candidates, signal)
-    const saved = await sql.begin(async (tx) => {
-      const rows =
-        await tx`update private.news_event_inputs set status=${suggestion.decision === 'unrelated' ? 'single' : 'review'},
+    return await sql.begin(async (tx): Promise<WorkOutcome> => {
+      const [current] = await tx<
+        { source: string }[]
+      >`update private.news_event_inputs set status='single',
           suggestion=${JSON.stringify(suggestion)}::text::jsonb,token=null,lease_until=null,failures=0
-          where id=${input.id} and version=${input.version} and token=${input.token} and lease_until>now() returning id`
-      if (!rows.length) return false
+          where id=${input.id} and version=${input.version} and token=${input.token} and lease_until>now() returning source`
+      if (!current) return 'skipped'
+      const link = await linkNewsEvent(tx, { ...input, source: current.source }, suggestion)
+      if (link)
+        await tx`update private.news_event_inputs set status='approved',decided_at=now() where id=${input.id}`
       await tx`insert into private.news_event_vectors(input_id,version,cache_key) values(${input.id},${input.version},${key})
           on conflict(input_id) do update set version=excluded.version,cache_key=excluded.cache_key,seq=default`
-      return true
+      return link === 'advance' ? 'advanced' : 'completed'
     })
-    return saved ? 'completed' : 'skipped'
   } catch {
     await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null,failures=failures+1,
         retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
@@ -218,16 +227,40 @@ async function processTimeline(signal: AbortSignal): Promise<WorkOutcome | undef
   }
 }
 
+async function replayStoredSuggestions() {
+  const sql = getBusinessDatabase().client
+  return sql.begin(async (tx) => {
+    const items = await tx<(NewsInput & { source: string; suggestion: Suggestion | null })[]>`
+      select id,version::text,title,excerpt,url,reported_at,source,suggestion
+      from private.news_event_inputs where status='review' order by reported_at,id limit 200 for update skip locked`
+    let advanced = 0
+    for (const item of items) {
+      const link = await linkNewsEvent(tx, item, item.suggestion)
+      if (link === 'advance') advanced++
+      await tx`update private.news_event_inputs set status=${link ? 'approved' : 'single'},decided_at=now() where id=${item.id}`
+    }
+    return { replayed: items.length, advanced }
+  })
+}
+
 let summaryNext = true
 
 export async function processNewsEventBatch() {
   const sql = getBusinessDatabase().client
   // Hold the same advisory lock across both processors, including every model request.
   return sql.begin(async (tx) => {
-    const totals = { completed: 0, repaired: 0, summarized: 0, retries: 0 }
+    const totals = {
+      completed: 0,
+      repaired: 0,
+      summarized: 0,
+      retries: 0,
+      replayed: 0,
+      advanced: 0
+    }
     const [lock] = await tx`select pg_try_advisory_xact_lock(734105983) as acquired`
     if (!lock.acquired) return totals
     const deadline = Date.now() + 90_000
+    Object.assign(totals, await replayStoredSuggestions())
     for (let count = 0; count < 8 && Date.now() < deadline - 1000; count++) {
       const signal = AbortSignal.timeout(Math.min(deadline - Date.now(), 45_000))
       let runSummary = summaryNext
@@ -239,6 +272,7 @@ export async function processNewsEventBatch() {
         outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
       }
       if (!outcome) break
+      if (outcome === 'advanced') totals.completed++
       if (outcome !== 'skipped') totals[outcome]++
       if (outcome === 'retries') break
     }
@@ -246,7 +280,7 @@ export async function processNewsEventBatch() {
   })
 }
 
-// Run with normal article retention. Keep unfinished inputs, review candidates and published evidence.
+// Keep unfinished inputs, links needed for replay, and published evidence after article retention.
 export async function retainNewsEventCache() {
   const sql = getBusinessDatabase().client
   const removed = await sql`with expired as (

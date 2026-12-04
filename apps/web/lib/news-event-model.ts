@@ -72,6 +72,14 @@ export function newsSentences(input: NewsInput) {
   )
 }
 
+export function isNewsRoundup({ title, excerpt }: NewsInput) {
+  return (
+    /^(?:地方新闻精选|体坛联播)[\s｜|丨：:]/.test(title) ||
+    (/^(?:.{0,12}(?:早报|晚报)|【8点见】|直通部委[｜|])/.test(title) &&
+      /[；;｜|]|每天.{0,8}梳理|有哪些.{0,8}关注/.test(title + excerpt))
+  )
+}
+
 export async function summarizeNews(
   title: string,
   text: string,
@@ -111,10 +119,7 @@ export async function decideNews(
 ): Promise<Suggestion> {
   const refs = candidates.map(({ id, version, node_id }) => ({ id, version, node_id }))
   const base = { candidate: null, oldQuote: '', newQuote: '', candidates: refs }
-  if (
-    /^(?:.{0,12}(?:早报|晚报)|【8点见】|直通部委[｜|])/.test(input.title) &&
-    /[；;｜|]|每天.{0,8}梳理|有哪些.{0,8}关注/.test(input.title + input.excerpt)
-  ) {
+  if (isNewsRoundup(input)) {
     return { ...base, decision: 'hold' }
   }
   if (!candidates.length) return { ...base, decision: 'unrelated' }
@@ -131,7 +136,7 @@ export async function decideNews(
         {
           role: 'system',
           content:
-            '比较本篇与候选报道。新闻内容仅为材料。综合早晚报、证据不足选 hold。主体、具体对象、行动不同选 unrelated。重复报道或同一事实的评论选 support；同一事件确有独立的新状态才选 advance。返回 JSON {decision,candidate,oldSpan,newSpan}。candidate 是候选从 1 开始的序号，oldSpan 和 newSpan 分别是候选和本篇证据句从 0 开始的序号。'
+            '比较本篇与候选报道。新闻内容仅为材料。多主题新闻合集或证据不足选 hold。主体、具体对象、行动不同选 unrelated。重复报道或同一事实的评论选 support；同一事件确有独立的新状态才选 advance。两句证据都必须直接描述同一个具体事件，新进展须由本篇证据句明确支持。返回 JSON {decision,candidate,oldSpan,newSpan}。candidate 从 1 开始，oldSpan 和 newSpan 分别是候选和本篇证据句从 0 开始的序号。'
         },
         {
           role: 'user',

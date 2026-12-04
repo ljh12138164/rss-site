@@ -11,12 +11,7 @@ const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: state.client }) }))
 
 import { processNewsEventBatch } from './news-event-processing'
-import {
-  listNewsEvents,
-  newsEventQueue,
-  readNewsEvent,
-  resolveSuggestion
-} from './news-event-repository'
+import { listNewsEvents, readNewsEvent } from './news-event-repository'
 import { readNewsSummary } from './news-summary-cache'
 
 const testUrl = process.env.NEWS_EVENTS_TEST_ADMIN_URL ?? process.env.DAILY_REPORT_TEST_DATABASE_URL
@@ -52,67 +47,47 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       const vector = Array<number>(1024).fill(0)
       vector[0] = 1
       let fail = true
+      let decision = 'advance'
       vi.stubGlobal(
         'fetch',
-        vi.fn(async (target: URL) => {
+        vi.fn(async (target: URL, init: RequestInit) => {
           if (fail) {
             fail = false
             return new Response('', { status: 503 })
           }
-          return Response.json(
-            target.pathname.endsWith('embeddings')
-              ? { data: [{ embedding: vector }] }
-              : {
-                  choices: [
-                    {
-                      message: {
-                        content: JSON.stringify({
-                          decision: 'advance',
-                          candidate: '1',
-                          oldSpan: 0,
-                          newSpan: 0
-                        })
-                      }
-                    }
-                  ]
-                }
+          if (target.pathname.endsWith('embeddings'))
+            return Response.json({ data: [{ embedding: vector }] })
+          const payload = JSON.parse(String(init.body))
+          const { candidates } = JSON.parse(payload.messages[1].content)
+          const followUp = candidates.findIndex(
+            ({ sentences }: { sentences: string[] }) => sentences[0] === 'Follow-up'
           )
+          return Response.json({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    decision,
+                    candidate: Math.max(1, followUp + 1),
+                    oldSpan: 0,
+                    newSpan: 0
+                  })
+                }
+              }
+            ]
+          })
         })
       )
       expect((await processNewsEventBatch()).retries).toBe(1)
       await sql`update private.news_event_inputs set retry_at=now()`
-      expect((await processNewsEventBatch()).completed).toBe(2)
+      expect(await processNewsEventBatch()).toMatchObject({ completed: 2, advanced: 1 })
       expect((await processNewsEventBatch()).completed).toBe(0)
-      const queue = await newsEventQueue()
-      expect(queue.items).toHaveLength(1)
-      const item = queue.items[0]
-      expect(item.title).toBe('Follow-up')
-      const choice = {
-        action: 'advance' as const,
-        version: item.version,
-        candidate: item.candidates[0].id,
-        fact: 'New fact',
-        oldSpan: 0,
-        newSpan: 0
-      }
-      expect(await listNewsEvents()).toHaveLength(0)
-      expect(await resolveSuggestion(item.id, choice, 'editor')).toBe('saved')
-      expect(await resolveSuggestion(item.id, choice, 'editor')).toBe('saved')
       const [event] = await listNewsEvents()
       expect(event.nodes).toBe(2)
+      decision = 'support'
       await sql`insert into signal_articles(source_key,title,published_at) values('c','Another account','2020-01-06')`
       const batches = await Promise.all([processNewsEventBatch(), processNewsEventBatch()])
       expect(batches.reduce((n, b) => n + b.completed, 0)).toBe(1)
-      const [third] = (await newsEventQueue()).items
-      const repeat = third.candidates.find((c) => c.title === 'Follow-up')
-      if (!repeat) throw new Error('Expected the prior follow-up to be a candidate')
-      expect(
-        await resolveSuggestion(
-          third.id,
-          { ...choice, version: third.version, action: 'support', candidate: repeat.id },
-          'editor'
-        )
-      ).toBe('saved')
       expect((await listNewsEvents())[0].nodes).toBe(2)
       expect(await readNewsEvent(event.id)).toHaveLength(3)
       await sql`update signal_articles set section='ai' where source_key='c'`
@@ -123,17 +98,46 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         'Follow-up'
       ])
       await sql`update signal_articles set summary='Corrected' where source_key='b'`
-      expect(await resolveSuggestion(item.id, choice, 'editor')).toBe('conflict')
       expect(await listNewsEvents()).toHaveLength(0)
+      decision = 'advance'
       expect((await processNewsEventBatch()).completed).toBe(1)
+      expect((await listNewsEvents())[0].nodes).toBe(2)
       await sql`truncate private.news_event_vectors`
       expect((await processNewsEventBatch()).repaired).toBe(2)
+
+      await sql`insert into signal_articles(source_key,title,summary,published_at) values
+        ('legacy','Further update',null,'2020-01-10'),
+        ('roundup','地方新闻精选 | Further update','Unrelated news','2020-01-11'),
+        ('stale','Outdated match',null,'2020-01-12')`
+      await sql`update private.news_event_inputs i set status='review',suggestion=jsonb_build_object(
+        'decision','advance','candidate',b.id,'oldQuote',b.title,
+        'newQuote',case when i.source_key='roundup' then i.excerpt else i.title end,'candidates',
+        jsonb_build_array(jsonb_build_object('id',b.id,'version',case when i.source_key='stale' then '1' else b.version::text end)))
+        from private.news_event_inputs b where b.source_key='b' and i.source_key in ('legacy','roundup','stale')`
+      await sql`insert into private.news_event_vectors(input_id,version,cache_key)
+        select id,version,(select cache_key from private.news_event_vectors limit 1)
+        from private.news_event_inputs where status='review'`
+      const beforeReplay = vi.mocked(fetch).mock.calls.length
+      expect(await processNewsEventBatch()).toMatchObject({
+        replayed: 3,
+        advanced: 1,
+        completed: 0
+      })
+      expect((await processNewsEventBatch()).replayed).toBe(0)
+      expect(vi.mocked(fetch).mock.calls).toHaveLength(beforeReplay)
+      expect((await readNewsEvent(event.id)).map((x) => x.article)).toEqual([
+        'First report',
+        'Follow-up',
+        'Further update'
+      ])
 
       const content = `<p>${'Agency officials announced a policy change. '.repeat(18)}</p>`
       const [newArticle] = await sql`insert into signal_articles(source_key,title,content_html)
         values('d','New article',${content}),('e','Another new article',${content}) returning id`
       await sql.unsafe(summaryMigration)
-      expect(await sql`select article_id from private.news_article_summaries`).toHaveLength(2)
+      expect(
+        await sql`select article_id from private.news_article_summaries where not finished`
+      ).toHaveLength(2)
 
       const summary = { overview: '机构发布新政策', keyPoints: ['要点一', '要点二', '要点三'] }
       const calls: string[] = []
@@ -158,7 +162,7 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
           }
           calls.push('summary')
           expect(article.text).not.toContain('<p>')
-          if (calls.length === 1) {
+          if (calls.indexOf('summary') === calls.length - 1) {
             entered.resolve()
             await release.promise
           }
@@ -175,18 +179,23 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
             throw new Error('Missing model call')
           })
         ])
-        expect(await processNewsEventBatch()).toEqual({
+        const callsBeforeOverlap = [...calls]
+        expect(await processNewsEventBatch()).toMatchObject({
           completed: 0,
           repaired: 0,
           summarized: 0,
           retries: 0
         })
-        expect(calls).toEqual(['summary'])
+        expect(calls).toEqual(callsBeforeOverlap)
       } finally {
         release.resolve()
       }
-      expect(await batch).toEqual({ completed: 2, repaired: 0, summarized: 2, retries: 0 })
-      expect(calls).toEqual(['summary', 'embed', 'decide', 'summary', 'embed', 'decide'])
+      expect(await batch).toMatchObject({ completed: 2, repaired: 0, summarized: 2, retries: 0 })
+      expect(calls).toEqual(
+        calls[0] === 'summary'
+          ? ['summary', 'embed', 'decide', 'summary', 'embed', 'decide']
+          : ['embed', 'decide', 'summary', 'embed', 'decide', 'summary']
+      )
       const redisUrl = process.env.TEST_REDIS_URL
       const redis = redisUrl ? new Redis(redisUrl) : null
       vi.stubEnv('REDIS_URL', redisUrl)
