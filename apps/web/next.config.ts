@@ -25,7 +25,6 @@ const PUBLIC_DYNAMIC_CACHE_CONTROL = 'public, max-age=0, s-maxage=300, stale-whi
 
 const PUBLIC_DYNAMIC_CACHE_ROUTES = [
   '/',
-  '/latest',
   '/daily',
   '/ai',
   '/technology',
@@ -56,7 +55,8 @@ const nextConfig: NextConfig = {
         source: '/rss.xml',
         destination: '/feeds/ai.xml',
         statusCode: 301
-      }
+      },
+      { source: '/latest', destination: '/', statusCode: 301 }
     ]
   },
   async rewrites() {
@@ -100,12 +100,16 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/archive/:path*',
-        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, follow' }]
       },
       {
         source: '/ai/events/archive',
-        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, follow' }]
       },
+      ...['/news/events/:path*', '/leaderboard/:slug'].map((source) => ({
+        source,
+        headers: [{ key: 'Cloudflare-CDN-Cache-Control', value: 'no-store' }]
+      })),
       {
         source: '/:path*',
         headers: [

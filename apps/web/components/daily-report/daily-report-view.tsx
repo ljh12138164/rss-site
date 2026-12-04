@@ -253,13 +253,28 @@ export function DailyReportView({
         >
           {story.title}
         </h2>
-        <p
-          lang="zh-CN"
-          className="mt-3.5 whitespace-pre-line break-words text-[0.9375rem] leading-7 text-foreground/85"
-        >
-          {story.summary}
-        </p>
-        {citations(story)}
+        {story.claims?.length ? (
+          <ul className="mt-3 space-y-2">
+            {story.claims.map((claim) => (
+              <li key={claim.text}>
+                <p lang="zh-CN" className="text-sm leading-7">
+                  {claim.text}
+                </p>
+                {citations(claim)}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <>
+            <p
+              lang="zh-CN"
+              className="mt-3.5 whitespace-pre-line break-words text-[0.9375rem] leading-7 text-foreground/85"
+            >
+              {story.summary}
+            </p>
+            {citations(story)}
+          </>
+        )}
       </article>
     )
   }
@@ -292,7 +307,7 @@ export function DailyReportView({
                 />
               </p>
               <h1 className="headline-display mt-2 text-3xl text-foreground sm:text-4xl">
-                <TranslatedText id="daily.title" />
+                {report.reportDate} · <TranslatedText id="daily.title" />
               </h1>
             </div>
             <div className="shrink-0 border-l border-border pl-4 text-right sm:pl-6">
@@ -319,6 +334,13 @@ export function DailyReportView({
                 })}
               </p>
             </div>
+            <time dateTime={report.publishedAt}>
+              发布于{' '}
+              <FormattedDate
+                date={new Date(report.publishedAt)}
+                options={{ timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'short' }}
+              />
+            </time>
             <DailyShareActions report={report} />
           </div>
         </header>

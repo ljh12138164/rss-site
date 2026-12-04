@@ -1,7 +1,7 @@
 import { isReportDate } from '../../../shared/daily-report'
 import { skillPath } from '../../../shared/skills'
 import { validEventSlug } from './ai-events'
-import { articleSource, parseArticleIdFromSlug } from './article-route'
+import { articleSource, canIndexArticleSource, parseArticleIdFromSlug } from './article-route'
 import { parseArticleFilter } from './home-articles'
 
 type StepStatus = 'succeeded' | 'failed' | 'disabled' | 'skipped'
@@ -45,7 +45,9 @@ function validatePaths(paths: string[]): void {
       path === '/' ||
       path === '/latest' ||
       path === '/sitemap.xml' ||
+      path === '/sitemap/shard-0.xml' ||
       path === '/ai/events' ||
+      path === '/news/events' ||
       path === '/github' ||
       path === '/skills'
     )
@@ -131,7 +133,8 @@ export async function publishContent(paths: string[], publicationId: string) {
       }
       result.cloudflare.status = 'succeeded'
       result.prewarm.status = 'succeeded'
-      for (const url of urls.slice(0, 5)) {
+      const prewarmUrls = urls.filter((url) => new URL(url).pathname !== '/latest')
+      for (const url of prewarmUrls.slice(0, 5)) {
         try {
           const response = await request(url, {
             method: 'GET',
@@ -150,7 +153,13 @@ export async function publishContent(paths: string[], publicationId: string) {
     result.cloudflare.status = 'failed'
   }
 
-  const indexable = urls.filter((url) => new URL(url).pathname !== '/sitemap.xml')
+  const indexable = urls.filter((url) => {
+    const path = new URL(url).pathname
+    const [, section, source, slug] = path.split('/')
+    if (path === '/sitemap.xml' || path === '/sitemap/shard-0.xml' || path === '/latest')
+      return false
+    return !slug || articleSource(source)?.section.id !== section || canIndexArticleSource(source)
+  })
   const baiduUrls = urls.filter((url) => isBaiduHighValuePath(new URL(url).pathname))
   if (result.cloudflare.status === 'failed') {
     result.indexnow.status = 'skipped'

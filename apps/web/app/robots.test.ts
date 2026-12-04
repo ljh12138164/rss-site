@@ -10,7 +10,7 @@ afterEach(() => {
 })
 
 describe('robots and archive crawl controls', () => {
-  it('disallows dynamic archive pagination and private local routes while explicitly allowing search and AI crawlers', () => {
+  it('allows public archives and images while keeping private paths blocked', () => {
     vi.stubEnv('SITE_URL', 'https://news.ljhboard.cn')
     const result = robots()
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules]
@@ -20,24 +20,22 @@ describe('robots and archive crawl controls', () => {
       '/cron/',
       '/out',
       '/admin',
-      '/archive',
-      '/ai/events/archive',
       '/reading-list',
       '/following'
     ]
 
     expect(rules[0]?.userAgent).toBe('*')
-    expect(rules[0]?.allow).toBe('/')
+    expect(rules[0]?.allow).toEqual(['/', '/api/img$', '/api/img?'])
     expect(rules[0]?.disallow).toEqual(expectedDisallow)
     expect(rules[1]?.userAgent).toEqual(
       expect.arrayContaining(['Baiduspider', 'Googlebot', 'OAI-SearchBot', 'PerplexityBot'])
     )
-    expect(rules[1]?.allow).toBe('/')
+    expect(rules[1]?.allow).toEqual(['/', '/api/img$', '/api/img?'])
     expect(rules[1]?.disallow).toEqual(expectedDisallow)
     expect(result.sitemap).toBe('https://news.ljhboard.cn/sitemap.xml')
   })
 
-  it('marks article archive pagination pages as noindex, nofollow', async () => {
+  it('marks article archive pagination pages as noindex, follow', async () => {
     vi.stubEnv('SITE_URL', 'https://news.ljhboard.cn')
     const cursor = JSON.stringify({
       id: '550e8400-e29b-41d4-a716-446655440000',
@@ -49,10 +47,10 @@ describe('robots and archive crawl controls', () => {
       searchParams: Promise.resolve({ cursor })
     })
 
-    expect(metadata.robots).toEqual({ index: false, follow: false })
+    expect(metadata.robots).toEqual({ index: false, follow: true })
   })
 
-  it('marks AI event archive pagination pages as noindex, nofollow', async () => {
+  it('marks AI event archive pagination pages as noindex, follow', async () => {
     vi.stubEnv('SITE_URL', 'https://news.ljhboard.cn')
     const cursor = Buffer.from(
       JSON.stringify({
@@ -65,21 +63,21 @@ describe('robots and archive crawl controls', () => {
       searchParams: Promise.resolve({ cursor })
     })
 
-    expect(metadata.robots).toEqual({ index: false, follow: false })
+    expect(metadata.robots).toEqual({ index: false, follow: true })
   })
 
-  it('emits X-Robots-Tag: noindex, nofollow headers for archive pagination routes', async () => {
+  it('emits X-Robots-Tag: noindex, follow headers for archive pagination routes', async () => {
     const headerRules = (await nextConfig.headers?.()) ?? []
     const articleRule = headerRules.find((entry) => entry.source === '/archive/:path*')
     const eventRule = headerRules.find((entry) => entry.source === '/ai/events/archive')
 
     expect(articleRule?.headers).toContainEqual({
       key: 'X-Robots-Tag',
-      value: 'noindex, nofollow'
+      value: 'noindex, follow'
     })
     expect(eventRule?.headers).toContainEqual({
       key: 'X-Robots-Tag',
-      value: 'noindex, nofollow'
+      value: 'noindex, follow'
     })
   })
 
@@ -111,7 +109,6 @@ describe('robots and archive crawl controls', () => {
 
     for (const path of [
       '/',
-      '/latest',
       '/daily',
       '/ai',
       '/technology',
@@ -133,7 +130,7 @@ describe('robots and archive crawl controls', () => {
     }
 
     for (const result of await Promise.all([
-      response('/latest?_rsc=abc'),
+      response('/?_rsc=abc'),
       response('/news', { rsc: '1' }),
       response('/technology', { 'next-router-prefetch': '1' }),
       response('/ai/events', { authorization: 'Bearer test' }),

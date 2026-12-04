@@ -29,7 +29,7 @@ export async function generateMetadata(props: Props) {
       description: '回顾更早的 AI 事件、摘要与真实来源。',
       path: `/ai/events/archive?cursor=${encodeURIComponent(cursor)}`
     }),
-    robots: { index: false, follow: false }
+    robots: { index: false, follow: true }
   }
 }
 

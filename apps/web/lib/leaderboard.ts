@@ -213,7 +213,8 @@ export const getModelDetail = cache(async (slug: string): Promise<ModelDetail | 
 
   try {
     const res = await fetch(endpoint, {
-      next: { revalidate: 14400 }
+      next: { revalidate: 14400 },
+      signal: AbortSignal.timeout(8_000)
     })
     if (!res.ok) {
       if (res.status === 404) return null
@@ -227,11 +228,12 @@ export const getModelDetail = cache(async (slug: string): Promise<ModelDetail | 
       tags?: string[]
     }[]
 
-    if (!items.length) return null
+    if (!items.length) throw new Error('Model detail response was empty')
 
     // Item 0 is overview
     const overview = items[0]
-    const overviewMatch = overview.title.match(/综合评分\s*([\d.]+)\s*\(第\s*(\d+)\s*名\)/)
+    const overviewScore = overview.title.match(/综合评分\s*([\d.]+)/)?.[1]
+    const overviewRank = overview.title.match(/\(第\s*(\d+)\s*名\)/)?.[1]
     const nameMatch = overview.title.match(/【总览】\s*(.+?)\s*综合评分/)
     const { coverage, scores, pricing } = parseLeaderboardHtml(overview.content_html || '')
 
@@ -264,8 +266,8 @@ export const getModelDetail = cache(async (slug: string): Promise<ModelDetail | 
       slug,
       name,
       creator,
-      overallScore: overviewMatch ? overviewMatch[1] : '0.0',
-      rank: overviewMatch ? Number(overviewMatch[2]) : 1,
+      overallScore: overviewScore ?? '—',
+      rank: Number(overviewRank ?? 0),
       releasedAt: overview.date_published,
       pricing,
       coverage,
@@ -275,7 +277,7 @@ export const getModelDetail = cache(async (slug: string): Promise<ModelDetail | 
     }
   } catch (err) {
     console.warn(`[leaderboard] Failed to fetch model detail ${slug}:`, err)
-    return null
+    throw err
   }
 })
 

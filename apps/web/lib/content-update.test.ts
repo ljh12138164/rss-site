@@ -101,7 +101,6 @@ it('invalidates tags, concrete pages and dynamic pages before scheduling concret
   await callbacks[0]()
   expect(JSON.parse(fetch.mock.calls[0][1].body).urlList).toEqual([
     'https://news.example/',
-    'https://news.example/latest',
     'https://news.example/ai',
     'https://news.example/ai/openai',
     'https://news.example/ai/events/release-12345678',

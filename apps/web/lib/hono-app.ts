@@ -3,6 +3,8 @@ import { getSignalSource, isSignalSourceId, listSignalSources } from '@rss-site/
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
+import { revalidatePath, revalidateTag } from 'next/cache'
+import { after } from 'next/server'
 import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { isReportDate, shanghaiDate } from '../../../shared/daily-report'
 import { validSkillId } from '../../../shared/skills'
@@ -29,6 +31,7 @@ import {
 import { editAdminArticle, listAdminArticles, readIngestionHealth } from './business-admin'
 import { readBusinessRows } from './business-db'
 import { CACHE_HEADERS } from './cache'
+import { publishContent } from './content-publication'
 import { updateContent } from './content-update'
 import {
   type ArticleFilter,
@@ -453,6 +456,21 @@ export const app = new Hono()
     const result = await resolveSuggestion(id, body, admin.userId)
     if (result === 'invalid') return c.json({ error: result }, 400)
     if (result === 'conflict') return c.json({ error: result }, 409)
+    if (body.action === 'advance' || body.action === 'support') {
+      revalidatePath('/news/events')
+      revalidateTag('sitemap', { expire: 0 })
+      const publicationId = randomUUID()
+      after(async () => {
+        try {
+          await publishContent(
+            ['/news/events', '/sitemap.xml', '/sitemap/shard-0.xml'],
+            publicationId
+          )
+        } catch {
+          console.warn('News event cache refresh failed', publicationId)
+        }
+      })
+    }
     return c.json({ status: result })
   })
   .get('/admin/ingestion', async (c) => {

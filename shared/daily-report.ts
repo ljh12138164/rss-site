@@ -7,6 +7,7 @@ export type DailyStory = {
   title: string
   summary: string
   sourceIds: string[]
+  claims?: { text: string; sourceIds: string[] }[]
 }
 export type DailyDraft = {
   overview: { text: string; sourceIds: string[] }
@@ -120,12 +121,28 @@ export function validateDailyDraft(
   const used = new Set<string>()
   const representatives = new Map<string, number>()
   for (const [index, story] of value.stories.entries()) {
-    object(story, ['id', 'section', 'title', 'summary', 'sourceIds'])
+    const fields = ['id', 'section', 'title', 'summary', 'sourceIds']
+    if (story && typeof story === 'object' && 'claims' in story) fields.push('claims')
+    object(story, fields)
     if (story.id !== `s${index + 1}` || !dailySections.includes(story.section as DailySection))
       throw new Error('Invalid story identity')
     text(story.title, 100)
     text(story.summary, 300)
     refs(story.sourceIds, 3)
+    const storySources = new Set(story.sourceIds)
+    if ('claims' in story) {
+      if (!Array.isArray(story.claims) || !story.claims.length || story.claims.length > 8)
+        throw new Error('Invalid daily claims')
+      const seen = new Set<string>()
+      for (const claim of story.claims) {
+        object(claim, ['text', 'sourceIds'])
+        text(claim.text, 300)
+        refs(claim.sourceIds, 3)
+        if (seen.has(claim.text) || claim.sourceIds.some((id) => !storySources.has(id)))
+          throw new Error('Invalid daily claim references')
+        seen.add(claim.text)
+      }
+    }
     if (
       story.sourceIds.some((id) => !registry.has(id)) ||
       !story.sourceIds.some((id) => registry.get(id)?.section === story.section)

@@ -15,6 +15,12 @@ const MAX_DECODE_PASSES = 20
 export const MAX_ENCODED_SLUG_PREFIX_BYTES = 160
 export const MAX_ENCODED_ARTICLE_SLUG_BYTES = MAX_ENCODED_SLUG_PREFIX_BYTES + 38
 
+const republishedSources = new Set(['chinanews', 'thepaper'])
+
+export function canIndexArticleSource(source: string): boolean {
+  return !republishedSources.has(source)
+}
+
 export const articleSections = listSignalSections()
   .filter((section) => section.hasArticles)
   .map((section) => ({

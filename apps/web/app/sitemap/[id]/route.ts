@@ -8,8 +8,9 @@ export async function GET(_request: Request, props: { params: Promise<{ id: stri
   if (!process.env.SITE_URL) return new NextResponse('Not Found', { status: 404 })
 
   const { id } = await props.params
-  if (!/^(0|[1-9]\d*)(?:\.xml)?$/.test(id)) return new NextResponse('Not Found', { status: 404 })
-  const chunk = Number(id.replace(/\.xml$/, ''))
+  const match = /^(?:shard-)?(0|[1-9]\d*)(?:\.xml)?$/.exec(id)
+  if (!match) return new NextResponse('Not Found', { status: 404 })
+  const chunk = Number(match[1])
   if (!Number.isSafeInteger(chunk)) return new NextResponse('Not Found', { status: 404 })
   try {
     const xml = await getSitemapXml(siteUrl('/'), chunk)

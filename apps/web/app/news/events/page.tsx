@@ -1,18 +1,39 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, GitBranch } from 'lucide-react'
 import Link from 'next/link'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { cache } from 'react'
 import { listNewsEvents } from '../../../lib/news-event-repository'
+import { createPageMetadata } from '../../../lib/seo'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: '新闻事件时间线' }
+type Props = { searchParams: Promise<{ page?: string | string[] }> }
+const getEventPage = cache((page: number) => listNewsEvents(undefined, 51, (page - 1) * 50))
 
-export default async function NewsEventsPage({
-  searchParams
-}: {
-  searchParams: Promise<{ page?: string }>
-}) {
-  const value = Number((await searchParams).page ?? 1)
-  const page = Number.isSafeInteger(value) && value > 0 && value < 100000 ? value : 1
-  const events = await listNewsEvents(undefined, 51, (page - 1) * 50)
+async function readPage({ searchParams }: Props) {
+  const value = (await searchParams).page
+  if (value === '1') permanentRedirect('/news/events')
+  if (value !== undefined && (typeof value !== 'string' || !/^[1-9]\d{0,4}$/.test(value)))
+    notFound()
+  const page = Number(value ?? 1)
+  const events = await getEventPage(page)
+  if (page > 1 && !events.length) notFound()
+  return { page, events }
+}
+
+export async function generateMetadata(props: Props) {
+  const { page, events } = await readPage(props)
+  return {
+    ...createPageMetadata({
+      title: '新闻事件时间线',
+      description: '按时间查看已核验的新闻进展、原文证据和相关报道。',
+      path: page === 1 ? '/news/events' : `/news/events?page=${page}`
+    }),
+    robots: { index: events.length > 0, follow: true }
+  }
+}
+
+export default async function NewsEventsPage(props: Props) {
+  const { page, events } = await readPage(props)
   const items = events.slice(0, 50)
   const hasNext = events.length > 50
 
@@ -29,6 +50,12 @@ export default async function NewsEventsPage({
         {page > 1 && (
           <span className="text-xs tabular-nums text-muted-foreground">第 {page} 页</span>
         )}
+        <Link
+          className="inline-flex min-h-11 items-center text-sm text-primary hover:underline"
+          href="/daily"
+        >
+          每日精选
+        </Link>
       </nav>
 
       <header className="space-y-1.5 border-b border-border pb-4">

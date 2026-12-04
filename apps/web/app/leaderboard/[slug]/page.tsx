@@ -48,7 +48,8 @@ export default async function ModelPage({ params }: Props) {
   }
 
   const canonical = optionalCanonical(`/leaderboard/${slug}`)
-  const description = `${detail.name}（${detail.creator}）综合评分 ${detail.overallScore}，当前排名第 ${detail.rank} 名，包含 ${detail.evidenceSections.length} 个领域实测明细与基准成绩。`
+  const rank = detail.rank ? `当前排名第 ${detail.rank} 名` : '暂无综合排名'
+  const description = `${detail.name}（${detail.creator}）综合评分 ${detail.overallScore}，${rank}，包含 ${detail.evidenceSections.length} 个领域实测明细与基准成绩。`
   const structuredJson = canonical
     ? serializeStructuredData(
         createModelDetailStructuredData({
@@ -56,8 +57,7 @@ export default async function ModelPage({ params }: Props) {
           name: detail.name,
           creator: detail.creator,
           description,
-          releasedAt: detail.releasedAt || undefined,
-          modifiedAt: new Date().toISOString()
+          releasedAt: detail.releasedAt || undefined
         })
       )
     : undefined

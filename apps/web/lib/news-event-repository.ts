@@ -60,7 +60,7 @@ export async function resolveSuggestion(id: string, input: Resolution, actor: st
     if (!current || current.version !== input.version) return 'conflict'
     if (current.status !== 'review') {
       const [prior] = await tx`select 1 from private.news_event_inputs where id=${id}
-        and resolution=${tx.json(input)}::jsonb and reviewer=${actor}`
+        and resolution=${JSON.stringify(input)}::text::jsonb and reviewer=${actor}`
       return prior ? 'saved' : 'conflict'
     }
     if (input.action === 'retry') {
@@ -104,7 +104,7 @@ export async function resolveSuggestion(id: string, input: Resolution, actor: st
       await addSource(nodeId, current, newQuote)
     }
     await tx`update private.news_event_inputs set status=${input.action === 'dismiss' ? 'dismissed' : 'approved'},
-      resolution=${tx.json(input)},reviewer=${actor},decided_at=now() where id=${id}`
+      resolution=${JSON.stringify(input)}::text::jsonb,reviewer=${actor},decided_at=now() where id=${id}`
     return 'saved'
   })
 }

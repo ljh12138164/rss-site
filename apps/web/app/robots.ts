@@ -7,11 +7,10 @@ const DISALLOW_PATHS = [
   '/cron/',
   '/out',
   '/admin',
-  '/archive',
-  '/ai/events/archive',
   '/reading-list',
   '/following'
 ]
+const ALLOW_PATHS = ['/', '/api/img$', '/api/img?']
 
 const EXPLICIT_SEARCH_AND_AI_BOTS = [
   'Baiduspider',
@@ -32,12 +31,12 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ALLOW_PATHS,
         disallow: DISALLOW_PATHS
       },
       {
         userAgent: EXPLICIT_SEARCH_AND_AI_BOTS,
-        allow: '/',
+        allow: ALLOW_PATHS,
         disallow: DISALLOW_PATHS
       }
     ],

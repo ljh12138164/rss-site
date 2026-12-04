@@ -164,7 +164,7 @@ export async function processNewsEventBatch() {
       const saved = await sql.begin(async (tx) => {
         const rows =
           await tx`update private.news_event_inputs set status=${suggestion.decision === 'unrelated' ? 'single' : 'review'},
-          suggestion=${JSON.stringify(suggestion)}::jsonb,token=null,lease_until=null,failures=0
+          suggestion=${JSON.stringify(suggestion)}::text::jsonb,token=null,lease_until=null,failures=0
           where id=${input.id} and version=${input.version} and token=${input.token} and lease_until>now() returning id`
         if (!rows.length) return false
         await tx`insert into private.news_event_vectors(input_id,version,cache_key) values(${input.id},${input.version},${key})
