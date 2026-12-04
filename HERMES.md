@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-04 新抓取新闻自动摘要
+
+- 分支 `feat/news-auto-summaries`，目标 `master`，[PR #152](https://github.com/ljh12138164/rss-site/pull/152)。摘要和时间线共用原定时任务与模型服务，读缓存保留 7 天。本地验收通过，待合并后由既有发布流程应用迁移并启动。见[开发记录](docs/development/news-auto-summaries.md)。
+
 ## 2026-12-04 新闻站 SEO 修复
 
 - 分支 `feat/rss-seo-fixes`，目标 `master`，[站点 PR #151](https://github.com/ljh12138164/rss-site/pull/151)。已重新提交 Google Sitemap，已清除 `/news/events` 的旧 CDN 缓存并确认线上 200。模型上游修复见 [RSSHub PR #12](https://github.com/ljh12138164/RSSHub/pull/12)，本地验证四个问题模型均返回 200。发布后验收固定分片、收录资格、归档和模型详情。见 [开发记录](docs/development/rss-seo-fixes.md)。

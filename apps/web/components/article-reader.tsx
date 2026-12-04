@@ -212,7 +212,12 @@ export function ArticleReader({
           canTranslate={canTranslate}
           summaryControl={
             canSummarize ? (
-              <ArticleSummary key={summaryKey} cacheKey={summaryKey} articleId={article.id} />
+              <ArticleSummary
+                key={summaryKey}
+                cacheKey={summaryKey}
+                articleId={article.id}
+                automatic={section.id === 'news'}
+              />
             ) : undefined
           }
           sourceLabel={

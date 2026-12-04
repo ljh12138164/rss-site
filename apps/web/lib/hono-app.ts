@@ -40,6 +40,7 @@ import {
   parseHomeCursor
 } from './home-articles'
 import { listNewsEvents, newsEventQueue, resolveSuggestion } from './news-event-repository'
+import { readNewsSummary } from './news-summary-cache'
 import { getNewsArticle } from './signal-article'
 import { isSiteLocale } from './site-locale'
 
@@ -158,6 +159,12 @@ export const app = new Hono()
         return c.json({ error: '总结任务较多，请稍后重试' }, 429)
       return c.json({ error: '总结服务暂不可用，请检查 ai-base 配置或稍后重试' }, 503)
     }
+  })
+  .get('/news/summary/:id', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const id = c.req.param('id')
+    if (!uuidPattern.test(id)) return c.json({ error: 'invalid_article' }, 400)
+    return c.json({ summary: await readNewsSummary(id) })
   })
   .post('/articles/summarize', summaryInput, async (c) => {
     c.header('Cache-Control', 'no-store')
