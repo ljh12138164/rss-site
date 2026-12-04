@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-04 新闻事件时间线自动发布
+
+- 分支 `feat/automatic-news-timelines`，目标 `master`，[PR #153](https://github.com/ljh12138164/rss-site/pull/153)。移除人工审核，原定时任务自动回放已有候选并发布新进展。本地验收通过，待合并发布。见[开发记录](docs/development/automatic-news-timelines.md)。
+
 ## 2026-12-04 新抓取新闻自动摘要
 
 - 分支 `feat/news-auto-summaries`，目标 `master`，[PR #152](https://github.com/ljh12138164/rss-site/pull/152)。摘要和时间线共用原定时任务与模型服务，读缓存保留 7 天。本地验收通过，待合并后由既有发布流程应用迁移并启动。见[开发记录](docs/development/news-auto-summaries.md)。
