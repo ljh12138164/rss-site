@@ -45,7 +45,9 @@ function validatePaths(paths: string[]): void {
       path === '/' ||
       path === '/latest' ||
       path === '/sitemap.xml' ||
+      path === '/sitemap/shard-0.xml' ||
       path === '/ai/events' ||
+      path === '/news/events' ||
       path === '/github' ||
       path === '/skills'
     )
@@ -153,7 +155,8 @@ export async function publishContent(paths: string[], publicationId: string) {
   const indexable = urls.filter((url) => {
     const path = new URL(url).pathname
     const [, section, source, slug] = path.split('/')
-    if (path === '/sitemap.xml' || path === '/latest') return false
+    if (path === '/sitemap.xml' || path === '/sitemap/shard-0.xml' || path === '/latest')
+      return false
     return !slug || articleSource(source)?.section.id !== section || canIndexArticleSource(source)
   })
   const baiduUrls = urls.filter((url) => isBaiduHighValuePath(new URL(url).pathname))
