@@ -2,7 +2,7 @@
 
 ## 2026-12-04 新闻事件时间线自动发布
 
-- 分支 `feat/automatic-news-timelines`，目标 `master`。移除人工审核，原定时任务自动回放已有候选并发布新进展。见[开发记录](docs/development/automatic-news-timelines.md)。
+- 分支 `feat/automatic-news-timelines`，目标 `master`，[PR #153](https://github.com/ljh12138164/rss-site/pull/153)。移除人工审核，原定时任务自动回放已有候选并发布新进展。本地验收通过，待合并发布。见[开发记录](docs/development/automatic-news-timelines.md)。
 
 ## 2026-12-04 新抓取新闻自动摘要
 

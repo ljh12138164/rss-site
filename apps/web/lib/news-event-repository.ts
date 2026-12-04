@@ -63,8 +63,9 @@ export async function linkNewsEvent(
 
   let nodeId = anchor.id
   if (suggestion.decision === 'advance' && newQuote !== oldQuote) {
-    const [existing] = await tx<{ id: string }[]>`select id from private.news_event_nodes
-      where event_id=${anchor.event_id} and fact=${current.title} order by reported_at,id limit 1`
+    const [existing] = await tx<{ id: string }[]>`select n.id from private.news_event_nodes n
+      join private.news_event_evidence e on e.node_id=n.id
+      where n.event_id=${anchor.event_id} and e.quote=${newQuote} order by n.reported_at,n.id limit 1`
     if (!existing) {
       await addEvidence(tx, await addNode(tx, anchor.event_id, current), current, newQuote)
       return 'advance'
