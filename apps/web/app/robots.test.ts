@@ -25,12 +25,12 @@ describe('robots and archive crawl controls', () => {
     ]
 
     expect(rules[0]?.userAgent).toBe('*')
-    expect(rules[0]?.allow).toEqual(['/', '/api/img$'])
+    expect(rules[0]?.allow).toEqual(['/', '/api/img$', '/api/img?'])
     expect(rules[0]?.disallow).toEqual(expectedDisallow)
     expect(rules[1]?.userAgent).toEqual(
       expect.arrayContaining(['Baiduspider', 'Googlebot', 'OAI-SearchBot', 'PerplexityBot'])
     )
-    expect(rules[1]?.allow).toEqual(['/', '/api/img$'])
+    expect(rules[1]?.allow).toEqual(['/', '/api/img$', '/api/img?'])
     expect(rules[1]?.disallow).toEqual(expectedDisallow)
     expect(result.sitemap).toBe('https://news.ljhboard.cn/sitemap.xml')
   })

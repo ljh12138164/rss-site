@@ -15,7 +15,7 @@
 
 ## 已完成的线上操作
 
-- 2026-12-04 在 Google Search Console 实时测试根 Sitemap 和代表性分片成功，已重新提交根 Sitemap，后台确认接收。正式读取及收录仍以报表更新为准。
+- 2026-12-04 在 Google Search Console 实时测试根 Sitemap 和代表性分片成功，已重新提交根 Sitemap，后台确认接收。同日正式报表仍显示「无法读取」，发现 0 个网址。Nginx 日志有实时检查访问分片返回 200 的记录，未见可归因于正式 Sitemap 抓取的根文件请求。根文件在源站和 Cloudflare 均返回 200 和 XML。
 - `/news/events` 在源站返回 200、公网命中旧 404。只清除此 URL 的 Cloudflare 缓存后，公网返回 HTTP 200、`CF-Cache-Status: BYPASS`。
 
 ## 后续验收
