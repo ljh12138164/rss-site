@@ -133,7 +133,8 @@ export async function publishContent(paths: string[], publicationId: string) {
       }
       result.cloudflare.status = 'succeeded'
       result.prewarm.status = 'succeeded'
-      for (const url of urls.slice(0, 5)) {
+      const prewarmUrls = urls.filter((url) => new URL(url).pathname !== '/latest')
+      for (const url of prewarmUrls.slice(0, 5)) {
         try {
           const response = await request(url, {
             method: 'GET',
