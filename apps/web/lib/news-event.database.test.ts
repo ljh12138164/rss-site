@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { Redis } from 'ioredis'
 import postgres from 'postgres'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -16,10 +17,11 @@ import {
   readNewsEvent,
   resolveSuggestion
 } from './news-event-repository'
+import { readNewsSummary } from './news-summary-cache'
 
 const testUrl = process.env.NEWS_EVENTS_TEST_ADMIN_URL ?? process.env.DAILY_REPORT_TEST_DATABASE_URL
 describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database', () => {
-  it('seeds all dates, resumes, keeps evidence after retention, and rejects stale suggestions', async () => {
+  it('backfills events and alternates with new summaries under one lock', async () => {
     const url = new URL(testUrl as string)
     const admin = postgres(url.href)
     const name = `news_${randomUUID().replaceAll('-', '')}`
@@ -39,6 +41,14 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       ).replaceAll('to rss_site_app;', 'to current_user;')
       await sql.unsafe(migrate)
       await sql.unsafe(migrate)
+      const summaryMigration = readFileSync(
+        new URL(
+          '../../../deploy/postgres/migrations/037-news-article-summaries.sql',
+          import.meta.url
+        ),
+        'utf8'
+      ).replaceAll('to rss_site_app;', 'to current_user;')
+      await sql.unsafe(summaryMigration)
       const vector = Array<number>(1024).fill(0)
       vector[0] = 1
       let fail = true
@@ -118,6 +128,94 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       expect((await processNewsEventBatch()).completed).toBe(1)
       await sql`truncate private.news_event_vectors`
       expect((await processNewsEventBatch()).repaired).toBe(2)
+
+      const content = `<p>${'Agency officials announced a policy change. '.repeat(18)}</p>`
+      const [newArticle] = await sql`insert into signal_articles(source_key,title,content_html)
+        values('d','New article',${content}),('e','Another new article',${content}) returning id`
+      await sql.unsafe(summaryMigration)
+      expect(await sql`select article_id from private.news_article_summaries`).toHaveLength(2)
+
+      const summary = { overview: '机构发布新政策', keyPoints: ['要点一', '要点二', '要点三'] }
+      const calls: string[] = []
+      const entered = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      let failSummary = false
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (target: URL, init: RequestInit) => {
+          if (target.pathname.endsWith('embeddings')) {
+            calls.push('embed')
+            return Response.json({ data: [{ embedding: vector }] })
+          }
+          const payload = JSON.parse(String(init.body))
+          expect(payload.model).toBe('qwen3.5-9b')
+          const article = JSON.parse(payload.messages[1].content)
+          if (!article.text) {
+            calls.push('decide')
+            return Response.json({
+              choices: [{ message: { content: '{"decision":"unrelated"}' } }]
+            })
+          }
+          calls.push('summary')
+          expect(article.text).not.toContain('<p>')
+          if (calls.length === 1) {
+            entered.resolve()
+            await release.promise
+          }
+          if (failSummary) return new Response('', { status: 503 })
+          return Response.json({ choices: [{ message: { content: JSON.stringify(summary) } }] })
+        })
+      )
+
+      const batch = processNewsEventBatch()
+      try {
+        await Promise.race([
+          entered.promise,
+          batch.then(() => {
+            throw new Error('Missing model call')
+          })
+        ])
+        expect(await processNewsEventBatch()).toEqual({
+          completed: 0,
+          repaired: 0,
+          summarized: 0,
+          retries: 0
+        })
+        expect(calls).toEqual(['summary'])
+      } finally {
+        release.resolve()
+      }
+      expect(await batch).toEqual({ completed: 2, repaired: 0, summarized: 2, retries: 0 })
+      expect(calls).toEqual(['summary', 'embed', 'decide', 'summary', 'embed', 'decide'])
+      const redisUrl = process.env.TEST_REDIS_URL
+      const redis = redisUrl ? new Redis(redisUrl) : null
+      vi.stubEnv('REDIS_URL', redisUrl)
+      const [oldVersion] = await sql`select revision from private.news_article_summaries
+        where article_id=${newArticle.id}`
+      const key = `rss-site:news-summary:${newArticle.id}:${oldVersion.revision}`
+      try {
+        expect(await readNewsSummary(newArticle.id)).toEqual({ ...summary, basis: 'content' })
+        if (redis) expect(await redis.ttl(key)).toBeGreaterThanOrEqual(604799)
+
+        await sql`update signal_articles set content_html=${`${content}<p>Correction.</p>`} where id=${newArticle.id}`
+        expect(await readNewsSummary(newArticle.id)).toBeNull()
+        failSummary = true
+        expect((await processNewsEventBatch()).retries).toBe(1)
+        const [retry] = await sql`select failures, retry_at > now() as waiting
+          from private.news_article_summaries where article_id=${newArticle.id}`
+        expect(retry).toEqual({ failures: 1, waiting: true })
+        expect((await processNewsEventBatch()).retries).toBe(0)
+        await sql`update private.news_article_summaries set retry_at=now() where article_id=${newArticle.id}`
+        failSummary = false
+        expect((await processNewsEventBatch()).summarized).toBe(1)
+        await sql`delete from signal_articles where id=${newArticle.id}`
+        expect(await readNewsSummary(newArticle.id)).toBeNull()
+      } finally {
+        if (redis) {
+          await redis.del(key)
+          await redis.quit()
+        }
+      }
     } finally {
       vi.unstubAllGlobals()
       vi.unstubAllEnvs()

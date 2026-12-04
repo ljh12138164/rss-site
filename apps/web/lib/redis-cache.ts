@@ -86,11 +86,15 @@ export async function readResultCache<T>(
   }
 }
 
-export async function writeResultCache(key: string, value: unknown) {
+export async function writeResultCache(
+  key: string,
+  value: unknown,
+  ttl = RESULT_CACHE_TTL_SECONDS
+) {
   let redis: Redis | null | undefined
   try {
     redis = await getClient()
-    if (redis) await redis.set(key, JSON.stringify(value), 'EX', RESULT_CACHE_TTL_SECONDS)
+    if (redis) await redis.set(key, JSON.stringify(value), 'EX', ttl)
   } catch {
     discardClient(redis)
     console.warn('[result-cache] Cache write unavailable; result was not cached')

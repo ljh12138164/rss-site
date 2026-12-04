@@ -112,6 +112,23 @@ it('restores completed local summaries without a network call', async () => {
   expect(fetcher).not.toHaveBeenCalled()
 })
 
+it('shows the worker summary on opening a news article without requesting generation', async () => {
+  const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) => Response.json({ summary }))
+  vi.stubGlobal('fetch', fetcher)
+  await act(async () =>
+    root.render(
+      <SiteLanguageProvider>
+        <ArticleSummary automatic articleId="one" cacheKey="one:v1" />
+      </SiteLanguageProvider>
+    )
+  )
+  expect(container.textContent).toContain(summary.overview)
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+    '/api/news/summary/one',
+    expect.objectContaining({ method: 'GET', priority: 'low' })
+  )
+})
+
 it('switches displayed summaries and IndexedDB keys when the browser language changes', async () => {
   const language = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN'])
   const english = {

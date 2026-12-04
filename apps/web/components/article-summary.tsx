@@ -45,6 +45,7 @@ interface ArticleSummaryProps {
   articleId: string
   cacheKey: string
   kind?: 'article' | 'skill'
+  automatic?: boolean
 }
 
 export function ArticleSummary({ cacheKey, ...props }: ArticleSummaryProps) {
@@ -57,6 +58,7 @@ function SummaryPanel({
   articleId,
   cacheKey,
   kind = 'article',
+  automatic = false,
   locale
 }: ArticleSummaryProps & { locale: SiteLocale }) {
   const t = useTranslations('article')
@@ -75,16 +77,33 @@ function SummaryPanel({
   const displayed = summary ?? draft
 
   useEffect(() => {
-    let active = true
-    restoration.current = readLocalSummary(cacheKey)
+    const controller = new AbortController()
+    restoration.current = readLocalSummary(cacheKey).then(async (cached) => {
+      if (cached || !automatic || locale !== DEFAULT_LOCALE || controller.signal.aborted)
+        return cached
+      try {
+        const response = await api.api.news.summary[':id'].$get(
+          { param: { id: articleId } },
+          {
+            init: {
+              priority: 'low',
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)])
+            }
+          }
+        )
+        return response.ok ? (await response.json()).summary : null
+      } catch {
+        return null
+      }
+    })
     void restoration.current.then((cached) => {
-      if (active && cached) setSummary(cached)
+      if (!controller.signal.aborted && cached) setSummary(cached)
     })
     return () => {
-      active = false
+      controller.abort()
       request.current?.abort()
     }
-  }, [cacheKey])
+  }, [articleId, automatic, cacheKey, locale])
 
   async function summarize() {
     if (pending) return

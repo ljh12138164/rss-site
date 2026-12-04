@@ -1,17 +1,21 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, opendir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { convert } from 'html-to-text'
+import { renderArticleContent } from './article-content'
 import { getBusinessDatabase } from './business-db'
 import {
   decideNews,
   embedNews,
   type NewsCandidate,
   type NewsInput,
-  rankNews
+  rankNews,
+  summarizeNews
 } from './news-event-model'
 
 type Job = NewsInput & { token: string }
 type VectorEntry = { id: string; version: string; unit: Float32Array }
+type WorkOutcome = 'completed' | 'repaired' | 'summarized' | 'retries' | 'skipped'
 const vectors = new Map<string, VectorEntry>()
 let lastSequence = '0'
 
@@ -76,8 +80,6 @@ async function refreshIndex(signal: AbortSignal) {
 async function claimNews() {
   const sql = getBusinessDatabase().client
   return sql.begin(async (tx) => {
-    const [lock] = await tx`select pg_try_advisory_xact_lock(734105983) as acquired`
-    if (!lock.acquired) return
     const [busy] =
       await tx`select id from private.news_event_inputs where status='running' and lease_until>now() limit 1`
     if (busy) return
@@ -139,48 +141,109 @@ async function repairVector(signal: AbortSignal) {
   return true
 }
 
-export async function processNewsEventBatch() {
+async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefined> {
   const sql = getBusinessDatabase().client
-  const deadline = Date.now() + 90_000
-  let completed = 0
-  let repaired = 0
-  let retries = 0
-  while (completed + repaired < 8 && Date.now() < deadline - 1000) {
-    const signal = AbortSignal.timeout(Math.min(deadline - Date.now(), 45_000))
-    if (await repairVector(signal)) {
-      repaired++
-      continue
+  const [job] = await sql<
+    {
+      id: string
+      revision: string
+      title: string
+      url: string
+      summary: string | null
+      content_html: string | null
+    }[]
+  >`select a.id, s.revision, a.title, a.url, a.summary, a.content_html
+    from private.news_article_summaries s join public.signal_articles a on a.id=s.article_id
+    where not s.finished and s.retry_at<=now() order by s.retry_at,s.article_id limit 1`
+  if (!job) return
+
+  try {
+    const toText = (html: string) =>
+      convert(renderArticleContent(html, job.url, 'news'), {
+        wordwrap: false,
+        selectors: [
+          { selector: 'a', options: { ignoreHref: true } },
+          { selector: 'img', format: 'skip' }
+        ]
+      }).trim()
+    const body = toText(job.content_html ?? '')
+    const basis = body ? 'content' : 'excerpt'
+    const text = (body || toText(job.summary ?? '')).slice(0, 4500)
+    const result =
+      Array.from(text.replace(/\s/g, '')).length >= 200
+        ? await summarizeNews(job.title, text, basis, signal)
+        : null
+    const saved = await sql`update private.news_article_summaries set finished=true, failures=0,
+      result=${result ? JSON.stringify(result) : null}::text::jsonb
+      where article_id=${job.id} and revision=${job.revision} returning article_id`
+    return result && saved.length ? 'summarized' : 'skipped'
+  } catch {
+    await sql`update private.news_article_summaries set failures=failures+1,
+      retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
+      where article_id=${job.id} and revision=${job.revision}`
+    return 'retries'
+  }
+}
+
+async function processTimeline(signal: AbortSignal): Promise<WorkOutcome | undefined> {
+  if (await repairVector(signal)) return 'repaired'
+  const input = await claimNews()
+  if (!input) return
+
+  const sql = getBusinessDatabase().client
+  try {
+    if (!(await refreshIndex(signal))) {
+      await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null where id=${input.id} and token=${input.token}`
+      return 'skipped'
     }
-    const input = await claimNews()
-    if (!input) break
-    try {
-      if (!(await refreshIndex(signal))) {
-        await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null where id=${input.id} and token=${input.token}`
-        continue
-      }
-      const { key, unit } = await cachedEmbedding(input, signal)
-      const candidates = await candidatesFor(input, unit)
-      const suggestion = await decideNews(input, candidates, signal)
-      const saved = await sql.begin(async (tx) => {
-        const rows =
-          await tx`update private.news_event_inputs set status=${suggestion.decision === 'unrelated' ? 'single' : 'review'},
+    const { key, unit } = await cachedEmbedding(input, signal)
+    const candidates = await candidatesFor(input, unit)
+    const suggestion = await decideNews(input, candidates, signal)
+    const saved = await sql.begin(async (tx) => {
+      const rows =
+        await tx`update private.news_event_inputs set status=${suggestion.decision === 'unrelated' ? 'single' : 'review'},
           suggestion=${JSON.stringify(suggestion)}::text::jsonb,token=null,lease_until=null,failures=0
           where id=${input.id} and version=${input.version} and token=${input.token} and lease_until>now() returning id`
-        if (!rows.length) return false
-        await tx`insert into private.news_event_vectors(input_id,version,cache_key) values(${input.id},${input.version},${key})
+      if (!rows.length) return false
+      await tx`insert into private.news_event_vectors(input_id,version,cache_key) values(${input.id},${input.version},${key})
           on conflict(input_id) do update set version=excluded.version,cache_key=excluded.cache_key,seq=default`
-        return true
-      })
-      if (saved) completed++
-    } catch {
-      await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null,failures=failures+1,
+      return true
+    })
+    return saved ? 'completed' : 'skipped'
+  } catch {
+    await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null,failures=failures+1,
         retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
         where id=${input.id} and token=${input.token} and version=${input.version}`
-      retries++
-      break
-    }
+    return 'retries'
   }
-  return { completed, repaired, retries }
+}
+
+let summaryNext = true
+
+export async function processNewsEventBatch() {
+  const sql = getBusinessDatabase().client
+  // Hold the same advisory lock across both processors, including every model request.
+  return sql.begin(async (tx) => {
+    const totals = { completed: 0, repaired: 0, summarized: 0, retries: 0 }
+    const [lock] = await tx`select pg_try_advisory_xact_lock(734105983) as acquired`
+    if (!lock.acquired) return totals
+    const deadline = Date.now() + 90_000
+    for (let count = 0; count < 8 && Date.now() < deadline - 1000; count++) {
+      const signal = AbortSignal.timeout(Math.min(deadline - Date.now(), 45_000))
+      let runSummary = summaryNext
+      summaryNext = !runSummary
+      let outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
+      if (!outcome) {
+        runSummary = !runSummary
+        summaryNext = !runSummary
+        outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
+      }
+      if (!outcome) break
+      if (outcome !== 'skipped') totals[outcome]++
+      if (outcome === 'retries') break
+    }
+    return totals
+  })
 }
 
 // Run with normal article retention. Keep unfinished inputs, review candidates and published evidence.
