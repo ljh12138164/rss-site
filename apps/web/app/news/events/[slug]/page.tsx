@@ -144,6 +144,11 @@ export default async function NewsTimeline({ params }: Props) {
           </li>
         ))}
       </ol>
+      <footer className="border-t border-border pt-4 text-sm">
+        <Link href="/about#contact" className="text-primary hover:underline">
+          反馈事实或来源错误
+        </Link>
+      </footer>
     </main>
   )
 }
