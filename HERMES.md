@@ -2,7 +2,7 @@
 
 ## 2026-12-04 新抓取新闻自动摘要
 
-- 分支 `feat/news-auto-summaries`，目标 `master`。摘要和时间线共用原定时任务与模型服务，读缓存保留 7 天。验收与发布说明见[开发记录](docs/development/news-auto-summaries.md)。
+- 分支 `feat/news-auto-summaries`，目标 `master`，[PR #152](https://github.com/ljh12138164/rss-site/pull/152)。摘要和时间线共用原定时任务与模型服务，读缓存保留 7 天。本地验收通过，待合并后由既有发布流程应用迁移并启动。见[开发记录](docs/development/news-auto-summaries.md)。
 
 ## 2026-12-04 新闻站 SEO 修复
 
