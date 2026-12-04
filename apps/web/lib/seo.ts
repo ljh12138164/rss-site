@@ -4,7 +4,8 @@ import { optionalCanonical } from './site-url'
 
 export const SITE_NAME = '今日热点'
 export const SITE_ALTERNATE_NAME = 'AI 热榜'
-export const SITE_DESCRIPTION = '每日聚合 AI、科技、新闻、社交、财经与游戏热点。'
+export const SITE_DESCRIPTION =
+  '今日热点汇集 AI 官方更新、科技报道、国内新闻、财经动态和游戏资讯。按栏目与来源浏览，查看每日精选、报道时间和可核对的原文链接。'
 export const SITE_AUTHOR_NAME = 'LJH'
 export const SITE_AUTHOR_URL = 'https://blog.ljhboard.cn/'
 export const SITE_REPOSITORY_URL = 'https://github.com/ljh12138164/rss-site'
@@ -24,6 +25,7 @@ export const HOMEPAGE_CITATIONS = [
   'https://llmstxt.org/'
 ] as const
 export function articleDescription(summary: string | null, body: string) {
+  if (summary?.trim()) return toMetaDescription(summary)
   const text = sanitizeHtml(body.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, ' '), {
     allowedTags: [],
     allowedAttributes: {}
@@ -33,7 +35,7 @@ export function articleDescription(summary: string | null, body: string) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-  return toMetaDescription(summary?.trim() || text)
+  return toMetaDescription(text)
 }
 
 export function toMetaDescription(value: string | null | undefined, limit = 160) {
@@ -65,7 +67,8 @@ export function createPageMetadata({
   path,
   type = 'website',
   publishedTime,
-  modifiedTime
+  modifiedTime,
+  image
 }: {
   title: string
   description: string
@@ -73,6 +76,7 @@ export function createPageMetadata({
   type?: 'website' | 'article'
   publishedTime?: string
   modifiedTime?: string
+  image?: string
 }): Metadata {
   const canonical = optionalCanonical(path)
   const openGraph =
@@ -100,8 +104,10 @@ export function createPageMetadata({
     title,
     description,
     alternates: { canonical },
-    openGraph,
-    twitter: { card: 'summary', title, description }
+    openGraph: { ...openGraph, ...(image ? { images: [image] } : {}) },
+    twitter: image
+      ? { card: 'summary_large_image', title, description, images: [image] }
+      : { card: 'summary', title, description }
   }
 }
 
@@ -182,6 +188,7 @@ type ArticleSchemaInput = {
   publishedAt?: string
   modifiedAt: string
   author?: string
+  image?: string
   language: 'en' | 'zh-CN'
 }
 
@@ -205,6 +212,7 @@ export function createArticleStructuredData(input: ArticleSchemaInput) {
         isBasedOn: input.sourceUrl,
         citation: input.sourceUrl,
         provider: { '@type': 'Organization', name: input.sourceName },
+        ...(input.image ? { image: [input.image] } : {}),
         ...(input.author ? { author: { '@type': 'Person', name: input.author } } : {})
       },
       {
@@ -436,7 +444,7 @@ export function createModelDetailStructuredData({
   creator: string
   description: string
   releasedAt?: string
-  modifiedAt: string
+  modifiedAt?: string
 }) {
   const homepage = new URL('/', canonical).toString()
   return {
@@ -450,7 +458,7 @@ export function createModelDetailStructuredData({
         url: canonical,
         mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
         ...(releasedAt ? { datePublished: releasedAt } : {}),
-        dateModified: modifiedAt,
+        ...(modifiedAt ? { dateModified: modifiedAt } : {}),
         inLanguage: 'zh-CN',
         isAccessibleForFree: true,
         about: { '@type': 'Thing', name: `${creator} ${name}` },

@@ -22,8 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const source = getNewsSource(sourceId)
   return createPageMetadata({
-    title: source.name,
-    description: source.description,
+    title: `${source.name}新闻与最新报道`,
+    description: `查看${source.name}最新发布的新闻，按时间浏览报道、摘要和原文出处。${source.description ?? ''}`,
     path: `/news/${source.id}`
   })
 }

@@ -38,8 +38,8 @@ export async function generateMetadata({ params }: Props) {
   if (!detail) return { title: 'Skill 未找到', robots: { index: false } }
   return {
     ...createPageMetadata({
-      title: detail.name,
-      description: detail.description ?? `${detail.name} 的用途与安装方式`,
+      title: `${detail.name} · 技能说明与安装`,
+      description: `${detail.description ?? `${detail.name} 的用途与安装方式`}。查看技能文档、安装命令和原始仓库。`,
       path: skillPath(id) ?? '/skills'
     }),
     robots: { index: Boolean(detail.skillMarkdown), follow: true }

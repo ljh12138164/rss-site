@@ -7,8 +7,6 @@ const DISALLOW_PATHS = [
   '/cron/',
   '/out',
   '/admin',
-  '/archive',
-  '/ai/events/archive',
   '/reading-list',
   '/following'
 ]
@@ -32,12 +30,12 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/img$'],
         disallow: DISALLOW_PATHS
       },
       {
         userAgent: EXPLICIT_SEARCH_AND_AI_BOTS,
-        allow: '/',
+        allow: ['/', '/api/img$'],
         disallow: DISALLOW_PATHS
       }
     ],

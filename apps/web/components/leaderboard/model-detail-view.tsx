@@ -134,9 +134,11 @@ export function ModelDetailView({ detail }: ModelDetailViewProps) {
         <div className="flex flex-col justify-between gap-5 md:flex-row md:items-center">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <span className="rounded-sm bg-primary px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-primary-foreground">
-                No.{detail.rank}
-              </span>
+              {detail.rank > 0 && (
+                <span className="rounded-sm bg-primary px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-primary-foreground">
+                  No.{detail.rank}
+                </span>
+              )}
               <span className="font-mono text-xs font-medium text-foreground">
                 {detail.creator}
               </span>
@@ -167,7 +169,7 @@ export function ModelDetailView({ detail }: ModelDetailViewProps) {
             <div className="font-mono text-xs">
               <p className="text-muted-foreground">{t('rankLabel')}</p>
               <p className="text-sm font-bold tabular-nums text-foreground">
-                {t('rankValue', { rank: detail.rank })}
+                {detail.rank ? t('rankValue', { rank: detail.rank }) : '—'}
               </p>
             </div>
           </div>

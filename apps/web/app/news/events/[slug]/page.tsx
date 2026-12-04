@@ -1,15 +1,34 @@
 import { ArrowLeft, Clock, ExternalLink, Newspaper } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { cache } from 'react'
 import { readNewsEvent } from '../../../../lib/news-event-repository'
+import { createPageMetadata } from '../../../../lib/seo'
 
 export const dynamic = 'force-dynamic'
 
-export default async function NewsTimeline({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params
+type Props = { params: Promise<{ slug: string }> }
+
+const readTimeline = cache(async (slug: string) => {
   if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(slug)) notFound()
   const rows = await readNewsEvent(slug)
   if (!rows.length) notFound()
+  return rows
+})
+
+export async function generateMetadata({ params }: Props) {
+  const { slug } = await params
+  const [first] = await readTimeline(slug)
+  return createPageMetadata({
+    title: `${first.title} · 新闻事件时间线`,
+    description: first.quote,
+    path: `/news/events/${slug}`
+  })
+}
+
+export default async function NewsTimeline({ params }: Props) {
+  const { slug } = await params
+  const rows = await readTimeline(slug)
 
   const nodes = new Map<string, Array<(typeof rows)[number]>>()
   for (const row of rows) {

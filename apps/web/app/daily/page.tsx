@@ -1,19 +1,13 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { DailyReportView } from '../../components/daily-report/daily-report-view'
 import { TranslatedText } from '../../components/site-language'
 import { SiteShell } from '../../components/site-shell'
-import { getDailyArchive, getDailyArticleLinks, getDailyReport } from '../../lib/daily-reports'
-import {
-  createDailyReportStructuredData,
-  createPageMetadata,
-  serializeStructuredData
-} from '../../lib/seo'
-import { optionalCanonical } from '../../lib/site-url'
+import { getDailyArchive, getDailyReport } from '../../lib/daily-reports'
+import { createPageMetadata } from '../../lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = createPageMetadata({
-  title: '今日日报',
+  title: '每日精选与往期日报',
   description: '每日精选 AI、科技及重要要闻摘要与原文出处。',
   path: '/daily'
 })
@@ -36,27 +30,47 @@ export default async function DailyPage() {
         </div>
       </SiteShell>
     )
-  const [archive, articleLinks] = await Promise.all([
-    getDailyArchive(report.reportDate),
-    getDailyArticleLinks(report.sources)
-  ])
-  const canonical = optionalCanonical(`/daily/${report.reportDate}`)
-  const structuredJson = canonical
-    ? serializeStructuredData(
-        createDailyReportStructuredData({
-          canonical,
-          reportDate: report.reportDate,
-          title: report.title,
-          description: report.content.overview.text,
-          publishedAt: report.publishedAt,
-          citations: report.sources.map((source) => source.url)
-        })
-      )
-    : undefined
+  const archive = await getDailyArchive(report.reportDate)
   return (
     <SiteShell>
-      <DailyReportView report={report} archive={archive} articleLinks={articleLinks} />
-      {structuredJson && <script type="application/ld+json">{structuredJson}</script>}
+      <section className="mx-auto max-w-3xl space-y-6">
+        <h1 className="headline-display text-3xl">每日精选与往期日报</h1>
+        <section className="space-y-2 rounded-sm border border-border bg-card p-5">
+          <h2 className="text-lg font-semibold">
+            <Link className="text-primary hover:underline" href={`/daily/${report.reportDate}`}>
+              {report.reportDate} · {report.title}
+            </Link>
+          </h2>
+          <p className="text-sm leading-7">{report.content.overview.text}</p>
+        </section>
+        <nav aria-label="往期日报">
+          <h2 className="font-semibold">往期日报</h2>
+          <ul className="mt-2 divide-y divide-border">
+            {archive.entries
+              .filter((issue) => issue.report_date !== report.reportDate)
+              .map((issue) => (
+                <li key={issue.report_date}>
+                  <Link className="block py-3 hover:underline" href={`/daily/${issue.report_date}`}>
+                    <time dateTime={issue.report_date}>{issue.report_date}</time> · {issue.title}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+          {archive.previousMonth && (
+            <Link
+              className="text-primary hover:underline"
+              href={`/daily/${archive.previousMonth.report_date}`}
+            >
+              查看上个月日报
+            </Link>
+          )}
+        </nav>
+        <nav aria-label="继续阅读" className="flex flex-wrap gap-4 text-sm text-primary">
+          <Link href="/ai">AI 官方动态</Link>
+          <Link href="/leaderboard">模型评测榜</Link>
+          <Link href="/news/events">新闻事件时间线</Link>
+        </nav>
+      </section>
     </SiteShell>
   )
 }

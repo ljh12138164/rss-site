@@ -3,6 +3,7 @@ import { getSignalSource, isSignalSourceId, listSignalSources } from '@rss-site/
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { validator } from 'hono/validator'
+import { revalidatePath, revalidateTag } from 'next/cache'
 import { MAX_ARTICLE_HTML_BYTES } from '../../../shared/article-limits'
 import { isReportDate, shanghaiDate } from '../../../shared/daily-report'
 import { validSkillId } from '../../../shared/skills'
@@ -453,6 +454,10 @@ export const app = new Hono()
     const result = await resolveSuggestion(id, body, admin.userId)
     if (result === 'invalid') return c.json({ error: result }, 400)
     if (result === 'conflict') return c.json({ error: result }, 409)
+    if (body.action === 'advance' || body.action === 'support') {
+      revalidatePath('/news/events')
+      revalidateTag('sitemap', { expire: 0 })
+    }
     return c.json({ status: result })
   })
   .get('/admin/ingestion', async (c) => {

@@ -1,7 +1,7 @@
 import { isReportDate } from '../../../shared/daily-report'
 import { skillPath } from '../../../shared/skills'
 import { validEventSlug } from './ai-events'
-import { articleSource, parseArticleIdFromSlug } from './article-route'
+import { articleSource, canIndexArticleSource, parseArticleIdFromSlug } from './article-route'
 import { parseArticleFilter } from './home-articles'
 
 type StepStatus = 'succeeded' | 'failed' | 'disabled' | 'skipped'
@@ -150,7 +150,12 @@ export async function publishContent(paths: string[], publicationId: string) {
     result.cloudflare.status = 'failed'
   }
 
-  const indexable = urls.filter((url) => new URL(url).pathname !== '/sitemap.xml')
+  const indexable = urls.filter((url) => {
+    const path = new URL(url).pathname
+    const [, section, source, slug] = path.split('/')
+    if (path === '/sitemap.xml' || path === '/latest') return false
+    return !slug || articleSource(source)?.section.id !== section || canIndexArticleSource(source)
+  })
   const baiduUrls = urls.filter((url) => isBaiduHighValuePath(new URL(url).pathname))
   if (result.cloudflare.status === 'failed') {
     result.indexnow.status = 'skipped'

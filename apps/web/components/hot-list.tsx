@@ -92,7 +92,7 @@ export function HotList({
                       )}
                     </span>
                     {item.summary ? (
-                      <span className="mt-1.5 line-clamp-2 block text-pretty text-sm leading-6 text-muted-foreground">
+                      <span className="mt-1.5 line-clamp-2 text-pretty text-sm leading-6 text-muted-foreground">
                         {item.summary}
                       </span>
                     ) : null}

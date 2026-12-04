@@ -57,7 +57,7 @@ export async function generateMetadata(props: Props) {
       description: `浏览${label}的更早文章，查看标题、摘要与原始来源。`,
       path
     }),
-    robots: { index: false, follow: false }
+    robots: { index: false, follow: true }
   }
 }
 

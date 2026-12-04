@@ -37,7 +37,7 @@ export function HomeDigestView({
           </h1>
           <Link
             href="/daily"
-            className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-primary hover:underline xl:hidden"
+            className="inline-flex min-h-6 items-center gap-1.5 font-mono text-xs font-medium text-primary hover:underline xl:hidden"
           >
             <TranslatedText id="daily.title" />
             <ArrowRight className="size-3.5" aria-hidden="true" />

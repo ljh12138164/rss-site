@@ -6,9 +6,15 @@ import { notFound } from 'next/navigation'
 import { cache } from 'react'
 import { renderArticleContent } from '../lib/article-content'
 import { looksLikeEnglish } from '../lib/article-language'
-import { articleSource, createArticlePath, parseArticleIdFromSlug } from '../lib/article-route'
+import {
+  articleSource,
+  canIndexArticleSource,
+  createArticlePath,
+  parseArticleIdFromSlug
+} from '../lib/article-route'
 import { ARTICLE_SUMMARY_VERSION } from '../lib/article-summary-result'
 import { bilibiliPlayerUrl, hasBilibiliDescription } from '../lib/bilibili-video'
+import { isSafeExternalImageUrl } from '../lib/image-proxy'
 import {
   articleDescription,
   createArticleStructuredData,
@@ -32,6 +38,16 @@ import { SourceIcon } from './source-icon'
 
 export type ArticlePageProps = { params: Promise<{ source: string; slug: string }> }
 const loadArticle = cache(getNewsArticle)
+function articleCanBeIndexed(article: SignalArticle) {
+  return article.isIndexable === true && canIndexArticleSource(article.source)
+}
+
+function articlePreviewImage(article: SignalArticle) {
+  const url = article.imageUrl
+  return articleCanBeIndexed(article) && url?.startsWith('https://') && isSafeExternalImageUrl(url)
+    ? url
+    : undefined
+}
 const dateOptions = {
   dateStyle: 'long',
   timeStyle: 'short',
@@ -58,7 +74,7 @@ export async function articleMetadata(props: ArticlePageProps, section: string):
   const path = createArticlePath(article.source, article.title, article.id)
   const description = articleDescription(
     article.summary,
-    renderArticleContent(article.contentHtml ?? '', article.url)
+    article.summary?.trim() ? '' : renderArticleContent(article.contentHtml ?? '', article.url)
   )
   const modifiedAt = article.contentUpdatedAt ?? article.lastSeenAt
   return {
@@ -71,9 +87,10 @@ export async function articleMetadata(props: ArticlePageProps, section: string):
       path,
       type: 'article',
       publishedTime: article.publishedAt?.toISOString(),
-      modifiedTime: modifiedAt.toISOString()
+      modifiedTime: modifiedAt.toISOString(),
+      image: articlePreviewImage(article)
     }),
-    robots: { index: article.isIndexable === true, follow: true }
+    robots: { index: articleCanBeIndexed(article), follow: true }
   }
 }
 
@@ -132,7 +149,8 @@ export function ArticleReader({
           ...(article.publishedAt ? { publishedAt: article.publishedAt.toISOString() } : {}),
           modifiedAt: modifiedAt.toISOString(),
           ...(displayAuthor ? { author: displayAuthor } : {}),
-          language: canTranslate ? 'en' : 'zh-CN'
+          language: canTranslate ? 'en' : 'zh-CN',
+          image: articlePreviewImage(article)
         })
       )
     : undefined
