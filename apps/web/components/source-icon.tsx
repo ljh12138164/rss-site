@@ -69,6 +69,7 @@ const brandIcons: Partial<Record<SignalSourceId, BrandIcon>> = {
   'kotlin-blog': { Icon: SiKotlin, color: '#7f52ff', bg: '#f1ecff' },
   'netflix-tech': { Icon: SiNetflix, color: '#e50914', bg: '#fce6e7' },
   'meta-engineering': { Icon: SiMeta, color: '#0467df', bg: '#e6f0fe' },
+  'meta-ai': { Icon: SiMeta, color: '#0467df', bg: '#e6f0fe' },
   'smashing-magazine': { Icon: SiSmashingmagazine, color: '#d33a2c', bg: '#fbeae8' },
   'skills-all-time': { Icon: SiGithub, color: '#181717', bg: '#f2f0ea' },
   'skills-trending': { Icon: SiGithub, color: '#181717', bg: '#f2f0ea' },
