@@ -36,7 +36,7 @@ import {
   parseArticleFilter,
   parseHomeCursor
 } from './home-articles'
-import { listNewsEvents } from './news-event-repository'
+import { listNewsEvents, readNewsEvent, readNewsEventTimelines } from './news-event-repository'
 import { readNewsSummary } from './news-summary-cache'
 import { getNewsArticle } from './signal-article'
 import { isSiteLocale } from './site-locale'
@@ -421,9 +421,20 @@ export const app = new Hono()
   .get('/news/events/article/:id', async (c) => {
     const id = c.req.param('id')
     if (!uuidPattern.test(id)) return c.json({ error: 'invalid_article' }, 400)
-    const rows = await listNewsEvents(id)
     c.header('Cache-Control', 'public, max-age=60')
+    if (c.req.query('timeline') === '1') {
+      return c.json({ items: await readNewsEventTimelines(id) })
+    }
+    const rows = await listNewsEvents(id)
     return c.json({ items: rows.map(({ id, title }) => ({ id, title })) })
+  })
+  .get('/news/events/:id', async (c) => {
+    const id = c.req.param('id')
+    if (!uuidPattern.test(id)) return c.json({ error: 'invalid_event' }, 400)
+    const rows = await readNewsEvent(id)
+    if (!rows.length) return c.json({ error: 'not_found' }, 404)
+    c.header('Cache-Control', 'public, max-age=60')
+    return c.json({ id, title: rows[0].title, entries: rows })
   })
   .get('/admin/ingestion', async (c) => {
     c.header('Cache-Control', 'no-store')

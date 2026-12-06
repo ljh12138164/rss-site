@@ -199,6 +199,7 @@ export function ArticleReader({
           title={article.title}
           contentHtml={body}
           summary={summary}
+          eventTimeline={section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
           video={
             isBilibili ? (
               <BilibiliVideo
@@ -288,7 +289,6 @@ export function ArticleReader({
             </a>
           </div>
         </footer>
-        {section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
         {related.length > 0 && (
           <section
             className="mt-6 border-t border-border pt-6"

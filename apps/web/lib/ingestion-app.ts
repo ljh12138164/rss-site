@@ -16,6 +16,7 @@ import {
   retainHotRankingGenerations
 } from './business-maintenance'
 import { publishContent } from './content-publication'
+import { invalidateListCaches } from './list-cache'
 import { processNewsEventBatch, retainNewsEventCache } from './news-event-processing'
 import { matchesServiceToken } from './service-auth'
 
@@ -66,13 +67,15 @@ export function ingestionApp() {
       if (c.req.param('task') === 'news-events') {
         const batch = await processNewsEventBatch()
         if (batch.advanced) {
+          await invalidateListCaches(['section:news']).catch(() => false)
+          revalidatePath('/news')
           revalidatePath('/news/events')
           revalidateTag('sitemap', { expire: 0 })
           const publicationId = randomUUID()
           after(async () => {
             try {
               await publishContent(
-                ['/news/events', '/sitemap.xml', '/sitemap/shard-0.xml'],
+                ['/news', '/news/events', '/sitemap.xml', '/sitemap/shard-0.xml'],
                 publicationId
               )
             } catch {
