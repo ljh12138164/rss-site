@@ -1,9 +1,9 @@
-import { SIGNAL_CRON_JOBS } from '@rss-site/signals'
+import { productionSignalJobs } from './cron'
 
 console.log(
   JSON.stringify(
     [
-      ...SIGNAL_CRON_JOBS.map((job) => ({ ...job, path: `/cron/signals/${job.source}` })),
+      ...productionSignalJobs,
       { source: 'news-events', schedule: '* * * * *', path: '/cron/maintenance/news-events' },
       { source: 'retention', schedule: '30 5 * * *', path: '/cron/maintenance/retention' },
       {

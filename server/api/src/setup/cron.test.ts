@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { getSignalSource } from '@rss-site/signals'
+import { getSignalSource, resolveSignalFeedUrls } from '@rss-site/signals'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createHttpCronRepository,
   normalizeIngestUrl,
+  productionSignalJobs,
   SIGNAL_CRON_JOBS,
   setupSignalCron,
   verifyBusinessJobs
@@ -37,13 +38,25 @@ describe('ECS source acceptance gate', () => {
   it('keeps production signal schedules in sync with the registry', () => {
     const jobs = JSON.parse(
       readFileSync(new URL('../../../../deploy/server/business-jobs.json', import.meta.url), 'utf8')
-    ) as { path: string }[]
+    ) as { source: string; path: string; schedule: string; utcHourModulo9?: number }[]
     const signalJobs = jobs.filter(({ path }) => path.startsWith('/cron/signals/'))
-    const registeredJobs = SIGNAL_CRON_JOBS.filter(({ source }) => source !== 'chatgpt').map(
-      (job) => ({ ...job, path: `/cron/signals/${job.source}` })
-    )
-    expect(signalJobs).toHaveLength(registeredJobs.length)
-    expect(signalJobs).toEqual(expect.arrayContaining(registeredJobs))
+    expect(signalJobs).toHaveLength(productionSignalJobs.length)
+    expect(signalJobs).toEqual(expect.arrayContaining(productionSignalJobs))
+    const rsshub = 'https://rss.ljhboard.cn'
+    for (const { source, path, schedule, utcHourModulo9 } of jobs) {
+      const usesRsshub =
+        path.startsWith('/cron/signals/') &&
+        resolveSignalFeedUrls(getSignalSource(source), rsshub).some((url) =>
+          url.startsWith(`${rsshub}/`)
+        )
+      if (usesRsshub) {
+        expect(utcHourModulo9).toBeGreaterThanOrEqual(0)
+        expect(utcHourModulo9).toBeLessThan(9)
+        expect(schedule.split(' ')[1]).toBe(`${Number(utcHourModulo9) % 3}-23/3`)
+      } else {
+        expect(utcHourModulo9).toBeUndefined()
+      }
+    }
   })
 
   it('validates every registered source before returning acceptance evidence', async () => {
