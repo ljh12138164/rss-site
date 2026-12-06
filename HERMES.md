@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-06 RSSHub 抓取降频
+
+- 分支 `feat/rsshub-nine-hour-cadence`，目标 `master`，[站点 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Frsshub-nine-hour-cadence)。63 个使用 Vercel RSSHub 的任务调整到每 9 小时采集，已通过本地 PostgreSQL 跨午夜验证。合并后由 ECS 发布应用。见[开发记录](docs/development/rsshub-nine-hour-cadence.md)。
+
 ## 2026-12-04 新闻事件时间线自动发布
 
 - 分支 `feat/automatic-news-timelines`，目标 `master`，[PR #153](https://github.com/ljh12138164/rss-site/pull/153)。移除人工审核，原定时任务自动回放已有候选并发布新进展。本地验收通过，待合并发布。见[开发记录](docs/development/automatic-news-timelines.md)。

@@ -7,6 +7,19 @@ import {
 
 export { SIGNAL_CRON_JOBS }
 
+export const productionSignalJobs = SIGNAL_CRON_JOBS.filter(
+  ({ source }) => source !== 'chatgpt'
+).map((job) => {
+  const source = getSignalSource(job.source)
+  const feeds = 'feeds' in source ? source.feeds : [source]
+  const entry = { ...job, path: `/cron/signals/${job.source}` }
+  if (!feeds.some((feed) => 'rsshubPath' in feed)) return entry
+
+  const [minute, hours] = job.schedule.split(' ')
+  const utcHourModulo9 = Number(hours.split(',')[0])
+  return { ...entry, schedule: `${minute} ${utcHourModulo9 % 3}-23/3 * * *`, utcHourModulo9 }
+})
+
 export const RETENTION_COMMAND = `
 with expired_articles as (
   select article.id
