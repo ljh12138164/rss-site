@@ -24,6 +24,7 @@ import {
 import { getNewsArticle, getSameSourceArticles, type SignalArticle } from '../lib/signal-article'
 import { optionalCanonical } from '../lib/site-url'
 import type { SignalSource } from '../lib/technology-sources'
+import { cn } from '../lib/utils'
 import { isPlaceholderZhihuAuthor } from '../lib/zhihu-qa'
 import { ArticleBookmarkButton } from './article-bookmark-button'
 import { ArticleHistoryTracker } from './article-history-tracker'
@@ -155,6 +156,7 @@ export function ArticleReader({
       )
     : undefined
   const outbound = article.url
+  const mayHaveToc = (body.match(/<h[2-6]\b/gi)?.length ?? 0) > 1
 
   return (
     <SiteShell mainClassName="py-6 sm:py-10">
@@ -166,11 +168,16 @@ export function ArticleReader({
         sourceName={source.name}
         section={section.id}
       />
-      <article className="mx-auto w-full max-w-[46rem] min-w-0">
+      <article
+        className={cn(
+          'mx-auto w-full max-w-[46rem] min-w-0',
+          mayHaveToc ? 'xl:max-w-[62rem]' : 'xl:has-[[data-article-toc]]:max-w-[62rem]'
+        )}
+      >
         <TranslatedRegion
           as="nav"
           labelId="common.breadcrumb"
-          className="mb-6 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground"
+          className="mb-6 flex max-w-[46rem] flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground"
         >
           <HoverPrefetchLink
             className="inline-flex min-h-11 items-center transition-colors hover:text-primary"
@@ -260,7 +267,7 @@ export function ArticleReader({
             </div>
           }
         />
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border py-6">
+        <footer className="mt-8 flex max-w-[46rem] flex-wrap items-center justify-between gap-4 border-t border-border py-6">
           <p className="max-w-md text-xs leading-6 text-muted-foreground">
             <TranslatedText id="article.sourceAttribution" values={{ source: source.name }} />
           </p>
@@ -288,10 +295,14 @@ export function ArticleReader({
             </a>
           </div>
         </footer>
-        {section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
+        {section.id === 'news' && (
+          <div className="max-w-[46rem]">
+            <ArticleNewsEvent articleId={article.id} />
+          </div>
+        )}
         {related.length > 0 && (
           <section
-            className="mt-6 border-t border-border pt-6"
+            className="mt-6 max-w-[46rem] border-t border-border pt-6"
             aria-labelledby="same-source-articles"
           >
             <h2 id="same-source-articles" className="text-balance text-lg font-semibold">

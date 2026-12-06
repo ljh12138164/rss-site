@@ -24,6 +24,7 @@ import {
 import {
   TranslationBusyError,
   translateArticleOnce,
+  translateArticleStream,
   translateEventOnce
 } from './article-translation'
 import { editAdminArticle, listAdminArticles, readIngestionHealth } from './business-admin'
@@ -184,6 +185,7 @@ export const app = new Hono()
     }
   })
   .post('/articles/translate', translationInput, async (c) => {
+    c.header('Cache-Control', 'no-store')
     const { id, source } = c.req.valid('json')
     const entry = articleSource(source)
     if (!entry) return c.json({ error: '文章来源无效' }, 400)
@@ -191,6 +193,9 @@ export const app = new Hono()
     try {
       const article = await getNewsArticle(id, entry.source.id)
       if (!article) return c.json({ error: '文章不存在' }, 404)
+      if (c.req.header('accept')?.includes('application/x-ndjson')) {
+        return await translateArticleStream(article, entry.section.id, c.req.raw.signal)
+      }
       const translation = await translateArticleOnce(article, entry.section.id)
       return c.json({ translation }, 200)
     } catch (error) {

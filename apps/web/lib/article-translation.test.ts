@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiEvent } from './ai-events'
+import { splitHtmlBlocks } from './article-bilingual'
 import {
   TranslationBusyError,
+  type TranslationStreamEvent,
   translateArticle,
   translateArticleOnce,
+  translateArticleStream,
   translateEventOnce
 } from './article-translation'
 import type { SignalArticle } from './signal-article'
@@ -148,5 +151,108 @@ describe('article translation', () => {
       )
     ).rejects.toThrow('ARTICLE_NOT_ENGLISH')
     expect(translate).not.toHaveBeenCalled()
+  })
+
+  it('splits nested HTML blocks and unwraps a single outer div wrapper', () => {
+    expect(
+      splitHtmlBlocks(
+        '<div><div><p>First <strong>nested</strong> block.</p></div><ul><li>One<ul><li>Sub</li></ul></li></ul><hr /><pre><code>const x = 1;</code></pre></div>'
+      )
+    ).toEqual([
+      '<div><p>First <strong>nested</strong> block.</p></div>',
+      '<ul><li>One<ul><li>Sub</li></ul></li></ul>',
+      '<hr />',
+      '<pre><code>const x = 1;</code></pre>'
+    ])
+  })
+
+  it('streams title and blocks incrementally, skips non-translatable blocks, and caches the final result', async () => {
+    const multiBlockArticle: SignalArticle = {
+      ...article,
+      contentHtml:
+        '<p>First English paragraph.</p><pre><code>console.log("skip me")</code></pre><p>12345</p><p>Second English paragraph.</p>'
+    }
+    const response = await translateArticleStream(multiBlockArticle, 'technology')
+    expect(response.headers.get('content-type')).toContain('application/x-ndjson')
+    const lines = (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as TranslationStreamEvent)
+
+    expect(lines.map((item) => item.type)).toEqual([
+      'title',
+      'block',
+      'block',
+      'block',
+      'block',
+      'done'
+    ])
+    // Title + 2 English <p> blocks translated; <pre> and numeric-only <p> skipped.
+    expect(translateText).toHaveBeenCalledTimes(3)
+    expect(lines.at(-1)).toMatchObject({
+      type: 'done',
+      translation: {
+        title: `中文：${multiBlockArticle.title}`,
+        contentHtml:
+          '中文：<p>First English paragraph.</p><pre><code>console.log("skip me")</code></pre><p>12345</p>中文：<p>Second English paragraph.</p>',
+        summary: null
+      }
+    })
+
+    // Subsequent stream request hits Redis cache immediately with a single done event.
+    translateText.mockClear()
+    const cachedResponse = await translateArticleStream(multiBlockArticle, 'technology')
+    const cachedLines = (await cachedResponse.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as TranslationStreamEvent)
+    expect(cachedLines).toHaveLength(1)
+    expect(cachedLines[0].type).toBe('done')
+    expect(translateText).not.toHaveBeenCalled()
+  })
+
+  it('shares in-flight streaming progress across concurrent requests and enforces pre-stream errors', async () => {
+    await expect(
+      translateArticleStream(
+        { ...article, title: '中文标题', contentHtml: '<p>中文正文内容</p>' },
+        'ai'
+      )
+    ).rejects.toThrow('ARTICLE_NOT_ENGLISH')
+
+    let releaseTitle!: (value: string) => void
+    let releaseBody!: (value: string) => void
+    translateText
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseTitle = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            releaseBody = resolve
+          })
+      )
+
+    const streamA = await translateArticleStream(article, 'technology')
+    const streamB = await translateArticleStream(article, 'technology')
+    const other = await translateArticleStream({ ...article, id: 'second' }, 'technology').catch(
+      (e) => e
+    )
+    expect(other).not.toBeInstanceOf(TranslationBusyError)
+
+    await expect(
+      translateArticleStream({ ...article, id: 'third' }, 'technology')
+    ).rejects.toBeInstanceOf(TranslationBusyError)
+
+    releaseTitle('共享标题')
+    await vi.waitFor(() => expect(translateText).toHaveBeenCalled())
+    releaseBody('<p>共享正文</p>')
+
+    const textA = await streamA.text()
+    const textB = await streamB.text()
+    expect(textA).toBe(textB)
+    expect(textA).toContain('"type":"done"')
   })
 })

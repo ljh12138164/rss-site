@@ -4,9 +4,10 @@ import { hc } from 'hono/client'
 import { Languages, LoaderCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { pairBilingualBlocks } from '../lib/article-bilingual'
 import { looksLikeEnglish } from '../lib/article-language'
+import { readArticleTranslationStream } from '../lib/article-translation-stream'
 import type { AppType } from '../lib/hono-app'
 import { estimateReadingMinutes } from '../lib/reading-progress'
 import { parseZhihuQaContent } from '../lib/zhihu-qa'
@@ -40,6 +41,25 @@ interface ArticleTranslationProps {
   video?: ReactNode
 }
 
+function StreamingSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      aria-live="polite"
+      className="mt-6 space-y-3 rounded-sm border border-border/70 bg-card/50 p-4"
+    >
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+      <div aria-hidden="true" className="space-y-2">
+        <div className="h-3 w-full rounded-sm bg-muted" />
+        <div className="h-3 w-5/6 rounded-sm bg-muted" />
+        <div className="h-3 w-2/3 rounded-sm bg-muted" />
+      </div>
+    </div>
+  )
+}
+
 export function ArticleTranslation({
   articleId,
   source,
@@ -56,9 +76,19 @@ export function ArticleTranslation({
   const locale = useSiteLocale()
   const translationEnabled = canTranslate && locale === 'zh-CN'
   const [translation, setTranslation] = useState<Translation | null>(null)
+  const [draft, setDraft] = useState<Translation | null>(null)
+  const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
   const [mode, setMode] = useState<ReadingMode>('original')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const requestRef = useRef<AbortController | null>(null)
+  const userSelectedModeRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort()
+    }
+  }, [])
 
   const hasBody = Boolean(
     contentHtml?.replace(/<[^>]*>/g, '').trim() ||
@@ -66,31 +96,53 @@ export function ArticleTranslation({
   )
   const zhihuQa = source === 'zhihu' && contentHtml ? parseZhihuQaContent(contentHtml) : null
 
+  function handleModeChange(next: ReadingMode) {
+    userSelectedModeRef.current = true
+    setMode(next)
+  }
+
   async function requestTranslation() {
-    if (!translationEnabled) return
+    if (!translationEnabled || isLoading) return
     if (translation) {
-      setMode((current) => (current === 'original' ? 'bilingual' : 'original'))
+      handleModeChange(mode === 'original' ? 'chinese' : 'original')
       return
     }
 
+    userSelectedModeRef.current = false
+    const controller = new AbortController()
+    requestRef.current = controller
     setIsLoading(true)
     setError('')
+    setDraft(null)
+    setProgress(null)
     try {
       const response = await api.api.articles.translate.$post(
         {
           json: { id: articleId, source }
         },
         {
-          init: { signal: AbortSignal.timeout(300_000) }
+          init: {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300_000)]),
+            headers: { accept: 'application/x-ndjson', 'content-type': 'application/json' }
+          }
         }
       )
-      const payload = await response.json()
-      if (!response.ok || !('translation' in payload)) {
-        throw new Error('error' in payload ? payload.error : t('translateFailed'))
-      }
-      setTranslation(payload.translation)
-      setMode('bilingual')
+      const result = await readArticleTranslationStream(response, (partial, nextProgress) => {
+        if (controller.signal.aborted) return
+        setDraft(partial)
+        setProgress(nextProgress)
+        if (!userSelectedModeRef.current) setMode('chinese')
+      })
+      if (controller.signal.aborted) return
+      setTranslation(result)
+      setDraft(null)
+      setProgress(null)
+      if (!userSelectedModeRef.current) setMode('chinese')
     } catch (requestError) {
+      if (controller.signal.aborted) return
+      setDraft(null)
+      setProgress(null)
+      if (!translation) setMode('original')
       setError(
         requestError instanceof DOMException && requestError.name === 'TimeoutError'
           ? t('translateTimeout')
@@ -99,15 +151,17 @@ export function ArticleTranslation({
             : t('translateFailed')
       )
     } finally {
-      setIsLoading(false)
+      if (!controller.signal.aborted) setIsLoading(false)
     }
   }
 
-  // Derived display titles
-  const isBilingual = translationEnabled && mode === 'bilingual' && Boolean(translation)
-  const isChinese = translationEnabled && mode === 'chinese' && Boolean(translation)
+  const activeTranslation = translation ?? draft
 
-  const displayedTitle = isChinese && translation ? translation.title : title
+  // Derived display titles
+  const isBilingual = translationEnabled && mode === 'bilingual' && Boolean(activeTranslation)
+  const isChinese = translationEnabled && mode === 'chinese' && Boolean(activeTranslation)
+
+  const displayedTitle = isChinese && activeTranslation ? activeTranslation.title || title : title
   const originalLang = looksLikeEnglish((contentHtml || summary || title).replace(/<[^>]*>/g, ''))
     ? 'en'
     : 'zh-CN'
@@ -119,7 +173,7 @@ export function ArticleTranslation({
 
   return (
     <>
-      <header className="border-b border-border pb-7 sm:pb-9">
+      <header className="max-w-[46rem] border-b border-border pb-7 sm:pb-9">
         {sourceLabel}
         <h1
           lang={isChinese ? 'zh-CN' : titleLang}
@@ -127,28 +181,46 @@ export function ArticleTranslation({
         >
           {displayedTitle}
         </h1>
-        {isBilingual && translation && (
+        {isBilingual && activeTranslation && (
           <p
             lang="zh-CN"
             className="mt-3 text-pretty text-xl font-medium text-muted-foreground/90 sm:text-2xl"
           >
-            {translation.title}
+            {activeTranslation.title || title}
           </p>
         )}
         {metadata}
         {translationEnabled && (
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            {translation ? (
-              <UiSegmentedGroup
-                ariaLabel="双语阅读模式选择"
-                value={mode}
-                onChange={setMode}
-                options={[
-                  { value: 'bilingual', label: '双语对照' },
-                  { value: 'chinese', label: '仅译文' },
-                  { value: 'original', label: '仅原文' }
-                ]}
-              />
+            {activeTranslation ? (
+              <>
+                <UiSegmentedGroup
+                  ariaLabel="双语阅读模式选择"
+                  value={mode}
+                  onChange={handleModeChange}
+                  options={[
+                    { value: 'chinese', label: '仅译文' },
+                    { value: 'bilingual', label: '双语对照' },
+                    { value: 'original', label: '仅原文' }
+                  ]}
+                />
+                {isLoading && (
+                  <span
+                    aria-live="polite"
+                    className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground tabular-nums"
+                  >
+                    <LoaderCircle
+                      className="size-3.5 animate-spin text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {progress && progress.total > 0
+                        ? `正在翻译 ${progress.completed}/${progress.total}…`
+                        : '正在翻译中…'}
+                    </span>
+                  </span>
+                )}
+              </>
             ) : (
               <ActionButton variant="primary" onPress={requestTranslation} isDisabled={isLoading}>
                 {isLoading ? (
@@ -167,12 +239,14 @@ export function ArticleTranslation({
           </p>
         )}
       </header>
-      {video}
-      {summaryControl}
+      {video && <div className="max-w-[46rem]">{video}</div>}
+      {summaryControl && <div className="max-w-[46rem]">{summaryControl}</div>}
       {(!video || hasBody || summary) && (
         <ArticleReadingTools
           articleId={articleId}
-          contentKey={translationEnabled ? mode : 'original'}
+          contentKey={
+            translationEnabled ? `${mode}:${translation ? 'ready' : 'pending'}` : 'original'
+          }
           minutes={video ? null : estimateReadingMinutes(contentHtml || summary || '')}
         >
           <section
@@ -181,27 +255,29 @@ export function ArticleTranslation({
             }
             className={video ? 'pb-6' : 'py-8 sm:py-10'}
           >
-            {isBilingual && translation ? (
+            {isBilingual && activeTranslation ? (
               hasBody ? (
                 <div className="bilingual-article space-y-6">
-                  {pairBilingualBlocks(contentHtml, translation.contentHtml ?? '').map((pair) => (
-                    <div key={pair.id} className="bilingual-pair group">
-                      {pair.original && (
-                        <ArticleHtmlBody
-                          html={pair.original}
-                          lang={originalLang}
-                          className="article-content text-foreground font-serif leading-relaxed"
-                        />
-                      )}
-                      {pair.translated && (
-                        <ArticleHtmlBody
-                          html={pair.translated}
-                          lang="zh-CN"
-                          className="article-content mt-2.5 rounded-r-sm border-l-2 border-primary/50 bg-primary/8 py-2 pl-3.5 pr-2 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary group-hover:text-foreground"
-                        />
-                      )}
-                    </div>
-                  ))}
+                  {pairBilingualBlocks(contentHtml, activeTranslation.contentHtml ?? '').map(
+                    (pair) => (
+                      <div key={pair.id} className="bilingual-pair group">
+                        {pair.original && (
+                          <ArticleHtmlBody
+                            html={pair.original}
+                            lang={originalLang}
+                            className="article-content text-foreground font-serif leading-relaxed"
+                          />
+                        )}
+                        {pair.translated && (
+                          <ArticleHtmlBody
+                            html={pair.translated}
+                            lang="zh-CN"
+                            className="article-content mt-2.5 rounded-r-sm border-l-2 border-primary/50 bg-primary/8 py-2 pl-3.5 pr-2 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary group-hover:text-foreground"
+                          />
+                        )}
+                      </div>
+                    )
+                  )}
                 </div>
               ) : (
                 <div className="bilingual-summary space-y-4">
@@ -218,29 +294,36 @@ export function ArticleTranslation({
                       </p>
                     </div>
                   )}
-                  {translation.summary && (
+                  {activeTranslation.summary ? (
                     <div className="rounded-sm border border-primary/35 bg-primary/8 p-4 sm:p-5">
                       <p className="mb-2 font-mono text-xs font-semibold text-primary">中文摘要</p>
                       <p
                         lang="zh-CN"
                         className="whitespace-pre-line text-sm leading-7 text-foreground"
                       >
-                        {translation.summary}
+                        {activeTranslation.summary}
                       </p>
                     </div>
+                  ) : (
+                    isLoading && !translation && <StreamingSkeleton label="正在翻译摘要…" />
                   )}
                 </div>
               )
-            ) : isChinese && translation ? (
-              translation.contentHtml ? (
-                <ArticleHtmlBody html={translation.contentHtml} lang="zh-CN" />
-              ) : translation.summary ? (
+            ) : isChinese && activeTranslation ? (
+              activeTranslation.contentHtml ? (
+                <>
+                  <ArticleHtmlBody html={activeTranslation.contentHtml} lang="zh-CN" />
+                  {isLoading && !translation && <StreamingSkeleton label="正在流式翻译后续段落…" />}
+                </>
+              ) : activeTranslation.summary ? (
                 <div className="article-content">
                   <p className="mb-4 font-mono text-xs text-muted-foreground">{t('excerpt')}</p>
                   <p lang="zh-CN" className="whitespace-pre-line">
-                    {translation.summary}
+                    {activeTranslation.summary}
                   </p>
                 </div>
+              ) : isLoading && !translation ? (
+                <StreamingSkeleton label={hasBody ? '正在翻译正文…' : '正在翻译摘要…'} />
               ) : (
                 <p className="text-base leading-8 text-muted-foreground">{t('noBodyFallback')}</p>
               )

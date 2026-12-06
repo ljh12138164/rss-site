@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { app } from './hono-app'
 
-const { getEvent, getNewsArticle, translateArticleOnce, translateEventOnce } = vi.hoisted(() => ({
+const {
+  getEvent,
+  getNewsArticle,
+  translateArticleOnce,
+  translateArticleStream,
+  translateEventOnce
+} = vi.hoisted(() => ({
   getEvent: vi.fn(),
   getNewsArticle: vi.fn(),
   translateArticleOnce: vi.fn(),
+  translateArticleStream: vi.fn(),
   translateEventOnce: vi.fn()
 }))
 
@@ -15,6 +22,7 @@ vi.mock('./ai-events', () => ({
 vi.mock('./signal-article', () => ({ getNewsArticle }))
 vi.mock('./article-translation', () => ({
   translateArticleOnce,
+  translateArticleStream,
   translateEventOnce,
   TranslationBusyError: class TranslationBusyError extends Error {}
 }))
@@ -58,6 +66,26 @@ describe('Hono translation RPC', () => {
     expect(await response.json()).toEqual({
       translation: { title: '中文标题', contentHtml: '<p>中文正文</p>', summary: null }
     })
+  })
+
+  it('streams NDJSON translation when accept includes application/x-ndjson', async () => {
+    translateArticleStream.mockResolvedValue(
+      new Response('{"type":"title","title":"中文标题","total":1}\n', {
+        headers: { 'content-type': 'application/x-ndjson; charset=utf-8' }
+      })
+    )
+    const response = await app.request('/api/articles/translate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/x-ndjson'
+      },
+      body: JSON.stringify({ id, source: 'openai' })
+    })
+    expect(response.status).toBe(200)
+    expect(translateArticleStream).toHaveBeenCalledTimes(1)
+    expect(translateArticleOnce).not.toHaveBeenCalled()
+    expect(response.headers.get('content-type')).toContain('application/x-ndjson')
   })
 
   it('returns a typed not-found response', async () => {
