@@ -1,6 +1,7 @@
 import { readSectionFeed } from './business-queries'
 import { createThumbnailProxyUrl } from './image-proxy'
 import { getCachedList } from './list-cache'
+import type { HomeArticleNewsEvent } from './news-event-repository'
 import { readSkillsPreview } from './skill-detail'
 import {
   type AiSourceId,
@@ -54,6 +55,7 @@ export interface HotItem {
   author: string | null
   publishedAt: Date | null
   position: number
+  newsEvent?: HomeArticleNewsEvent
 }
 
 export function compareHotItemsByPublishedAt(

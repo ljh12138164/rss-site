@@ -11,7 +11,12 @@ const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: state.client }) }))
 
 import { processNewsEventBatch } from './news-event-processing'
-import { listNewsEvents, readNewsEvent } from './news-event-repository'
+import {
+  listNewsEvents,
+  readNewsEvent,
+  readNewsEventsByArticleIds,
+  readNewsEventTimelines
+} from './news-event-repository'
 import { readNewsSummary } from './news-summary-cache'
 
 const testUrl = process.env.NEWS_EVENTS_TEST_ADMIN_URL ?? process.env.DAILY_REPORT_TEST_DATABASE_URL
@@ -84,6 +89,20 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       expect((await processNewsEventBatch()).completed).toBe(0)
       const [event] = await listNewsEvents()
       expect(event.nodes).toBe(2)
+      const [followUp] = await sql`select id from signal_articles where source_key='b'`
+      const [timeline] = await readNewsEventTimelines(followUp.id)
+      expect(timeline.id).toBe(event.id)
+      expect(timeline.entries.map((entry) => entry.fact)).toEqual(['First report', 'Follow-up'])
+      expect(timeline.entries[1].article_id).toBe(followUp.id)
+      expect(await readNewsEventTimelines(randomUUID())).toEqual([])
+      const byArticle = await readNewsEventsByArticleIds([followUp.id])
+      expect(byArticle.get(followUp.id)).toMatchObject({
+        id: event.id,
+        nodeCount: 2,
+        sourceCount: 2,
+        earliest: { fact: 'First report' },
+        latest: { fact: 'Follow-up', articleId: followUp.id }
+      })
       decision = 'support'
       await sql`insert into signal_articles(source_key,title,published_at) values('c','Another account','2020-01-06')`
       const batches = await Promise.all([processNewsEventBatch(), processNewsEventBatch()])
