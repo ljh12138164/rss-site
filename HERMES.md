@@ -1,9 +1,9 @@
 # HERMES
 
-## 2026-12-07 统一 60 天清理周期、修复清理缺陷与服务器减负
+## 2026-12-07 统一 120 天清理周期、修复清理缺陷与服务器减负
 
-- 分支 `feat/unify-retention-and-server-relief`，目标 `master`（基于 `6015c90`）。全站统一 60 天清理窗口（`retention` 调至每 2 小时 `30 1-23/2 * * *`），批量清理通过 `app.retention_cleanup = 'on'` 跳过逐篇 `publication_outbox` 风暴与非索引墓碑并合并刷新列表/Sitemap；修复 `ai_events.auto_article_id` 外键遗漏、失活 `hot_items` / `skill_details` / `content_tombstones`（180 天）与死信 `publication_outbox` 清理；新闻事件处理改用 `private.news_event_worker_lease` 租约锁（移除 90 秒长事务）与 60 天向量滑窗 + `failures < 8` 熔断，`drainPublicationOutbox()` 改在事务外执行 HTTP 推送，并将 `IMGPROXY_CONCURRENCY` 调为 `2`。见[开发记录](docs/development/unify-retention-and-server-relief.md)。
-- 本地 `pnpm lint`、`pnpm check-types`、`pnpm test`（412 passed）、Web 生产构建、`render-cron-sql.mjs`、`test-postgres-backup.py`（7/7）及本地 Docker PostgreSQL 18 + Redis 7.4 迁移重放与数据库测试全数通过；待创建并审阅 PR、经 CI 完成 `test-release-packaging.py` 与 `verify-release-runtime` 验收后合并发布。
+- 分支 `feat/unify-retention-and-server-relief`，目标 `master`（基于 `6015c90`），见 [PR #157](https://github.com/ljh12138164/rss-site/pull/157)。全站统一 120 天清理窗口（`retention` 调至每 2 小时 `30 1-23/2 * * *`），批量清理通过 `app.retention_cleanup = 'on'` 跳过逐篇 `publication_outbox` 风暴与非索引墓碑并合并刷新列表/Sitemap；修复 `ai_events.auto_article_id` 外键遗漏、失活 `hot_items` / `skill_details` / `content_tombstones`（180 天）与死信 `publication_outbox` 清理；新闻事件处理改用 `private.news_event_worker_lease` 租约锁（移除 90 秒长事务）与 120 天向量滑窗 + `failures < 8` 熔断，`drainPublicationOutbox()` 改在事务外执行 HTTP 推送，并将 `IMGPROXY_CONCURRENCY` 调为 `2`。见[开发记录](docs/development/unify-retention-and-server-relief.md)。
+- 本地 `pnpm lint`、`pnpm check-types`、`pnpm test`（412 passed）、Web 生产构建、`render-cron-sql.mjs`、`test-postgres-backup.py`（7/7）及本地 Docker PostgreSQL 18 + Redis 7.4 迁移重放与数据库测试全数通过；待审阅 PR 并经 CI 完成 `test-release-packaging.py` 与 `verify-release-runtime` 验收后合并发布。
 
 ## 2026-12-06 RSSHub 抓取降频
 

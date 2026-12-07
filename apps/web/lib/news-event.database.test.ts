@@ -250,9 +250,9 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         await sql`delete from signal_articles where id=${newArticle.id}`
         expect(await readNewsSummary(newArticle.id)).toBeNull()
 
-        // Verify 60-day window skips stale backfill, withdraws deleted pending jobs, and keeps evidence.
+        // Verify 120-day window skips stale backfill, withdraws deleted pending jobs, and keeps evidence.
         await sql`insert into signal_articles(source_key,title,published_at) values
-          ('expired-old','Ancient backfill',now() - interval '75 days'),
+          ('expired-old','Ancient backfill',now() - interval '135 days'),
           ('deleted-pending','Deleted before processing',now() - interval '1 day')`
         expect(
           await sql`select source_key from private.news_event_inputs where source_key in ('expired-old','deleted-pending') and status='pending'`
@@ -262,7 +262,7 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
           await sql`select status,article_id from private.news_event_inputs where source_key='deleted-pending'`
         expect(withdrawnDeleted).toEqual({ status: 'withdrawn', article_id: null })
         expect((await processNewsEventBatch()).completed).toBe(0)
-        await sql`update private.news_event_inputs set reported_at = now() - interval '75 days' where source_key='a'`
+        await sql`update private.news_event_inputs set reported_at = now() - interval '135 days' where source_key='a'`
         const pruned = await sql.begin((tx) => pruneNewsEventDatabase(tx))
         expect(pruned.withdrawnInputs).toBe(1)
         expect(pruned.deletedVectors).toBe(1)

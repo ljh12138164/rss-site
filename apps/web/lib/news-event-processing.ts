@@ -3,6 +3,7 @@ import { mkdir, opendir, readFile, rename, stat, unlink, writeFile } from 'node:
 import { join } from 'node:path'
 import { convert } from 'html-to-text'
 import type { TransactionSql } from 'postgres'
+import { RETENTION_DAYS } from '../../../server/api/src/setup/cron'
 import { renderArticleContent } from './article-content'
 import { getBusinessDatabase } from './business-db'
 import {
@@ -20,7 +21,7 @@ import { linkNewsEvent } from './news-event-repository'
 type Job = NewsInput & { token: string }
 type VectorEntry = { id: string; version: string; unit: Float32Array; reportedAtMs: number }
 type WorkOutcome = 'completed' | 'advanced' | 'repaired' | 'summarized' | 'retries' | 'skipped'
-const NEWS_EVENT_WINDOW_DAYS = 60
+const NEWS_EVENT_WINDOW_DAYS = RETENTION_DAYS
 const MAX_NEWS_FAILURES = 8
 const NEWS_WORKER_LEASE_MINUTES = 2
 const vectors = new Map<string, VectorEntry>()

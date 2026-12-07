@@ -65,9 +65,9 @@ describe('ECS source acceptance gate', () => {
       schedule: '30 1-23/2 * * *',
       path: '/cron/maintenance/retention'
     })
-    expect(RETENTION_DAYS).toBe(60)
+    expect(RETENTION_DAYS).toBe(120)
     expect(RETENTION_COMMAND).toContain("set_config('app.retention_cleanup', 'on', true)")
-    expect(RETENTION_COMMAND).toContain("interval '60 days'")
+    expect(RETENTION_COMMAND).toContain("interval '120 days'")
     expect(RETENTION_COMMAND).toContain('auto_article_id')
     expect(RETENTION_COMMAND).toContain('public.skill_details')
     expect(RETENTION_COMMAND).toContain('public.content_tombstones')

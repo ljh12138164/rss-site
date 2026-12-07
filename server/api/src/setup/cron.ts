@@ -20,7 +20,7 @@ export const productionSignalJobs = SIGNAL_CRON_JOBS.filter(
   return { ...entry, schedule: `${minute} ${utcHourModulo9 % 3}-23/3 * * *`, utcHourModulo9 }
 })
 
-export const RETENTION_DAYS = 60
+export const RETENTION_DAYS = 120
 export const TOMBSTONE_RETENTION_DAYS = 180
 export const INGESTION_RUN_RETENTION_DAYS = 30
 
