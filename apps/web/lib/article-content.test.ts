@@ -234,3 +234,24 @@ it('preserves Hunyuan research media and local footnotes with publisher-host res
   expect(body).not.toMatch(/autoplay|example\.com|javascript:|id="admin"|data-outbound/)
   expect(renderArticleContent(body, 'https://hunyuan.tencent.com/research/hybiobench')).toBe(body)
 })
+
+it('preserves Meta AI blog images and videos on trusted Meta CDN hosts only', () => {
+  const original = 'https://ai.meta.com/blog/introducing-muse-spark-meta-model-api/'
+  const videoHost = 'https://video-nrt6-1.xx.fbcdn.net'
+  const imgHost = 'https://scontent-nrt6-1.xx.fbcdn.net'
+  const posterHost = 'https://lookaside.fbsbx.com'
+  const html = renderArticleContent(
+    `<figure><img src="${imgHost}/v/hero.png" alt="Hero"><figcaption>Muse</figcaption></figure>` +
+      `<video autoplay src="${videoHost}/o1/v/demo.mp4" poster="${posterHost}/elementpath/media/?id=1"></video>` +
+      `<img src="https://fbcdn.net.example.com/pixel.png">` +
+      `<video src="https://example.com/evil.mp4"></video>`,
+    original
+  )
+
+  expect(html).toContain(`src="${imgHost}/v/hero.png"`)
+  expect(html).toContain('<figcaption>Muse</figcaption>')
+  expect(html).toContain(`src="${videoHost}/o1/v/demo.mp4"`)
+  expect(html).toContain(`poster="${posterHost}/elementpath/media/?id=1"`)
+  expect(html).toContain('<video controls')
+  expect(html).not.toMatch(/autoplay|fbcdn\.net\.example\.com|example\.com/)
+})

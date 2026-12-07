@@ -50,18 +50,18 @@ it('marks original and translated text across all reading modes without changing
       await act(async () => button?.click())
     }
     await press('翻译为中文')
+    expect(container.querySelector('h1')?.lang).toBe('zh-CN')
+    expect(container.querySelector('.article-content')?.getAttribute('lang')).toBe('zh-CN')
+    expect(container.querySelector('[aria-label="双语阅读模式选择"]')?.hasAttribute('lang')).toBe(
+      false
+    )
+    await press('双语对照')
     expect(
       Array.from(container.querySelectorAll('.article-content'), (node) =>
         node.getAttribute('lang')
       )
     ).toEqual(['en', 'zh-CN'])
     expect(container.querySelector('header > p')?.getAttribute('lang')).toBe('zh-CN')
-    expect(container.querySelector('[aria-label="双语阅读模式选择"]')?.hasAttribute('lang')).toBe(
-      false
-    )
-    await press('仅译文')
-    expect(container.querySelector('h1')?.lang).toBe('zh-CN')
-    expect(container.querySelector('.article-content')?.getAttribute('lang')).toBe('zh-CN')
     await press('仅原文')
     expect(container.querySelector('h1')?.lang).toBe('en')
     expect(container.querySelector('.article-content')?.getAttribute('lang')).toBe('en')
@@ -177,6 +177,8 @@ it('renders structured Zhihu Q&A layout with answer headings, upvote badges, and
       'https://www.zhihu.com/question/2109221701389239407/answer/2109245710856214999'
     ])
     expect(container.querySelector('button')?.textContent).toContain('文章目录 · 3 节')
+    expect(container.querySelector('aside nav[aria-label="文章目录"]')).toBeTruthy()
+    expect(container.querySelectorAll('aside nav[aria-label="文章目录"] a')).toHaveLength(3)
 
     // Non-zhihu sources must keep standard article rendering
     await act(async () =>
@@ -196,6 +198,92 @@ it('renders structured Zhihu Q&A layout with answer headings, upvote badges, and
       )
     )
     expect(container.textContent).not.toContain('精选高赞回答')
+  } finally {
+    await act(async () => root.unmount())
+    container.remove()
+    language.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})
+
+it('streams NDJSON translation progressively into Chinese-only mode', async () => {
+  const language = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN'])
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  const encoder = new TextEncoder()
+  let controller!: ReadableStreamDefaultController<Uint8Array>
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          controller = c
+        }
+      })
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'application/x-ndjson; charset=utf-8' }
+      })
+    })
+  )
+
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () =>
+      root.render(
+        <SiteLanguageProvider>
+          <ArticleTranslation
+            articleId="stream-1"
+            source="openai"
+            title="Streaming title"
+            contentHtml="<p>First paragraph.</p><p>Second paragraph.</p>"
+            summary={null}
+            canTranslate
+            sourceLabel={<span>来源</span>}
+            metadata={<span>日期</span>}
+          />
+        </SiteLanguageProvider>
+      )
+    )
+
+    const button = Array.from(container.querySelectorAll('button')).find(
+      (node) => node.textContent === '翻译为中文'
+    )
+    expect(button).toBeTruthy()
+    await act(async () => {
+      button?.click()
+    })
+
+    await act(async () => {
+      controller.enqueue(encoder.encode('{"type":"title","title":"流式标题","total":2}\n'))
+    })
+    expect(container.querySelector('h1')?.textContent).toBe('流式标题')
+    expect(container.querySelector('h1')?.lang).toBe('zh-CN')
+    expect(container.textContent).toContain('正在翻译 0/2…')
+
+    await act(async () => {
+      controller.enqueue(
+        encoder.encode(
+          '{"type":"block","index":0,"html":"<p>第一段译文。</p>","completed":1,"total":2}\n'
+        )
+      )
+    })
+    expect(container.textContent).toContain('第一段译文。')
+    expect(container.textContent).toContain('正在翻译 1/2…')
+
+    await act(async () => {
+      controller.enqueue(
+        encoder.encode(
+          '{"type":"block","index":1,"html":"<p>第二段译文。</p>","completed":2,"total":2}\n' +
+            '{"type":"done","translation":{"title":"流式标题","contentHtml":"<p>第一段译文。</p><p>第二段译文。</p>","summary":null}}\n'
+        )
+      )
+      controller.close()
+    })
+    expect(container.textContent).toContain('第二段译文。')
+    expect(container.textContent).not.toContain('正在翻译')
+    expect(container.querySelector('h1')?.lang).toBe('zh-CN')
   } finally {
     await act(async () => root.unmount())
     container.remove()
