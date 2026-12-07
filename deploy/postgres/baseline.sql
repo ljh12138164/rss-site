@@ -157,8 +157,13 @@ CREATE FUNCTION private.track_article_content() RETURNS trigger
     AS $$
 begin
   if tg_op = 'DELETE' then
-    insert into public.content_tombstones(kind, key) values ('news', old.source || '/' || old.id::text)
-      on conflict (kind, key) do update set removed_at = now();
+    if coalesce(current_setting('app.retention_cleanup', true), '') <> 'on'
+       or (coalesce(old.is_indexable, false)
+           and old.section in ('ai', 'games', 'social', 'technology')
+           and old.source <> 'github') then
+      insert into public.content_tombstones(kind, key) values ('news', old.source || '/' || old.id::text)
+        on conflict (kind, key) do update set removed_at = now();
+    end if;
     return old;
   end if;
   if row(new.title, new.url, new.summary, new.content_html, new.author, new.published_at)
@@ -379,6 +384,9 @@ CREATE TABLE private.maintenance_state (name text PRIMARY KEY, value jsonb NOT N
 CREATE FUNCTION public.notify_deleted_articles() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
+  IF coalesce(current_setting('app.retention_cleanup', true), '') = 'on' THEN
+    RETURN NULL;
+  END IF;
   INSERT INTO private.publication_outbox(payload)
     SELECT jsonb_build_object('section',section,'source',source,'id',id,'title',title)
     FROM deleted_articles;
@@ -956,6 +964,13 @@ CREATE INDEX ai_models_creator_idx ON public.ai_models USING btree (creator);
 --
 
 CREATE INDEX ai_models_last_seen_idx ON public.ai_models USING btree (last_seen_at);
+
+
+--
+-- Name: content_tombstones_removed_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX content_tombstones_removed_idx ON public.content_tombstones USING btree (kind, removed_at);
 
 
 --

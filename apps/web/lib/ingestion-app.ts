@@ -17,7 +17,7 @@ import {
 } from './business-maintenance'
 import { publishContent } from './content-publication'
 import { invalidateListCaches } from './list-cache'
-import { processNewsEventBatch, retainNewsEventCache } from './news-event-processing'
+import { processNewsEventBatch } from './news-event-processing'
 import { matchesServiceToken } from './service-auth'
 
 function database() {
@@ -87,7 +87,28 @@ export function ingestionApp() {
       }
       if (c.req.param('task') === 'retention') {
         const result = await retainBusinessData()
-        if (result.status === 'retained') await retainNewsEventCache()
+        if (result.status === 'retained') {
+          if (result.deleted.staleHotItems > 0 && result.affectedSections.length > 0) {
+            await invalidateListCaches(
+              result.affectedSections.map((section) =>
+                section === 'skills' ? 'skills' : `section:${section}`
+              )
+            ).catch(() => false)
+          }
+          if (result.deleted.articles > 0 || result.deleted.skillDetails > 0) {
+            revalidateTag('sitemap', { expire: 0 })
+            const paths = ['/sitemap.xml']
+            if (result.deleted.skillDetails > 0) paths.push('/sitemap/shard-0.xml')
+            const publicationId = randomUUID()
+            after(async () => {
+              try {
+                await publishContent(paths, publicationId)
+              } catch {
+                console.warn('Retention cache refresh failed', publicationId)
+              }
+            })
+          }
+        }
         return c.json(result)
       }
       if (c.req.param('task') === 'hot-ranking-log-retention')

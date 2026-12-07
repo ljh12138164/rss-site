@@ -20,15 +20,21 @@ export const productionSignalJobs = SIGNAL_CRON_JOBS.filter(
   return { ...entry, schedule: `${minute} ${utcHourModulo9 % 3}-23/3 * * *`, utcHourModulo9 }
 })
 
+export const RETENTION_DAYS = 120
+export const TOMBSTONE_RETENTION_DAYS = 180
+export const INGESTION_RUN_RETENTION_DAYS = 30
+
 export const RETENTION_COMMAND = `
+select set_config('app.retention_cleanup', 'on', true);
+
+delete from public.hot_items as item
+where item.last_seen_at < now() - interval '${RETENTION_DAYS} days';
+
 with expired_articles as (
   select article.id
   from public.signal_articles as article
   where article.is_pinned = false
-    and article.last_seen_at < now() - case
-      when article.section = 'ai' then interval '180 days'
-      else interval '90 days'
-    end
+    and article.last_seen_at < now() - interval '${RETENTION_DAYS} days'
     and not exists (
       select 1
       from public.hot_items as item
@@ -39,6 +45,11 @@ with expired_articles as (
       from public.ai_event_articles as event_article
       where event_article.article_id = article.id
     )
+    and not exists (
+      select 1
+      from public.ai_events as event
+      where event.auto_article_id = article.id
+    )
   order by article.last_seen_at
   limit 1000
 )
@@ -47,7 +58,7 @@ using expired_articles
 where article.id = expired_articles.id;
 
 delete from public.ingestion_runs as run
-where run.started_at < now() - interval '30 days'
+where run.started_at < now() - interval '${INGESTION_RUN_RETENTION_DAYS} days'
   and not exists (
     select 1
     from public.hot_items as item
@@ -60,7 +71,38 @@ where run.started_at < now() - interval '30 days'
   );
 
 delete from public.ai_models as model
-where model.last_seen_at < now() - interval '90 days';
+where model.last_seen_at < now() - interval '${RETENTION_DAYS} days'
+  and exists (
+    select 1
+    from public.ai_models as recent
+    where recent.last_seen_at >= now() - interval '${RETENTION_DAYS} days'
+  );
+
+delete from public.skill_details as skill
+where skill.last_seen_at < now() - interval '${RETENTION_DAYS} days'
+  and not exists (
+    select 1
+    from public.hot_items as item
+    where item.section = 'skills'
+      and item.source_key = skill.skill_id
+  );
+
+with expired_tombstones as (
+  select tombstone.kind, tombstone.key
+  from public.content_tombstones as tombstone
+  where tombstone.kind = 'news'
+    and tombstone.removed_at < now() - interval '${TOMBSTONE_RETENTION_DAYS} days'
+  order by tombstone.removed_at
+  limit 2000
+)
+delete from public.content_tombstones as tombstone
+using expired_tombstones
+where tombstone.kind = expired_tombstones.kind
+  and tombstone.key = expired_tombstones.key;
+
+delete from private.publication_outbox
+where attempts >= 20
+  and next_attempt_at < now() - interval '7 days';
 `.trim()
 
 export interface CronRepository {

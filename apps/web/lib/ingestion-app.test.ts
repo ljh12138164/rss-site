@@ -1,14 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ingestionApp } from './ingestion-app'
 
-const { verify, ingest } = vi.hoisted(() => ({ verify: vi.fn(), ingest: vi.fn() }))
+const { verify, ingest, retainBusinessData, invalidateListCaches, publishContent, revalidateTag } =
+  vi.hoisted(() => ({
+    verify: vi.fn(),
+    ingest: vi.fn(),
+    retainBusinessData: vi.fn(),
+    invalidateListCaches: vi.fn(),
+    publishContent: vi.fn(),
+    revalidateTag: vi.fn()
+  }))
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag }))
+vi.mock('next/server', () => ({ after: (fn: () => void) => void fn() }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: {}, db: {} }) }))
 vi.mock('../../../server/api/src/ingestion/pipeline', () => ({ runIngestionPipeline: ingest }))
 vi.mock('./business-maintenance', () => ({
   drainPublicationOutbox: vi.fn(),
   refreshBusinessCookie: vi.fn(),
-  retainBusinessData: vi.fn()
+  retainBusinessData,
+  retainHotRankingGenerations: vi.fn()
 }))
+vi.mock('./list-cache', () => ({ invalidateListCaches }))
+vi.mock('./content-publication', () => ({ publishContent }))
 vi.mock('../../../server/api/src/setup/postgres-repository', () => ({
   PostgresCronRepository: class {
     verifyIngestion = verify
@@ -19,6 +33,8 @@ describe('production ingestion acceptance endpoint', () => {
   beforeEach(() => {
     vi.stubEnv('CRON_SECRET', 'test-cron')
     vi.resetAllMocks()
+    invalidateListCaches.mockResolvedValue(true)
+    publishContent.mockResolvedValue({})
   })
   afterEach(() => vi.unstubAllEnvs())
   it('requires a service token for the full news processing queue', async () => {
@@ -26,6 +42,43 @@ describe('production ingestion acceptance endpoint', () => {
       method: 'POST'
     })
     expect(response.status).toBe(401)
+  })
+  it('requires a service token for retention and triggers coalesced sitemap/list refresh', async () => {
+    const unauthorized = await ingestionApp().request('/cron/maintenance/retention', {
+      method: 'POST'
+    })
+    expect(unauthorized.status).toBe(401)
+    const retentionResult = {
+      status: 'retained',
+      deleted: {
+        staleHotItems: 2,
+        articles: 50,
+        ingestionRuns: 10,
+        aiModels: 0,
+        skillDetails: 1,
+        tombstones: 5,
+        deadOutbox: 0,
+        withdrawnNewsInputs: 3,
+        newsEventVectors: 12,
+        newsEventInputs: 4,
+        vectorFiles: 2
+      },
+      affectedSections: ['news', 'skills']
+    }
+    retainBusinessData.mockResolvedValueOnce(retentionResult)
+    const response = await ingestionApp().request('/cron/maintenance/retention', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-cron' }
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual(retentionResult)
+    expect(invalidateListCaches).toHaveBeenCalledWith(['section:news', 'skills'])
+    expect(revalidateTag).toHaveBeenCalledWith('sitemap', { expire: 0 })
+    expect(publishContent).toHaveBeenCalledTimes(1)
+    expect(publishContent).toHaveBeenCalledWith(
+      ['/sitemap.xml', '/sitemap/shard-0.xml'],
+      expect.any(String)
+    )
   })
   function request(source: string, body: unknown, token = 'test-cron') {
     return ingestionApp().request(`/cron/verify/${source}`, {

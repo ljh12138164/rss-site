@@ -862,7 +862,7 @@
   },
   {
     "source": "retention",
-    "schedule": "30 5 * * *",
+    "schedule": "30 1-23/2 * * *",
     "path": "/cron/maintenance/retention"
   },
   {

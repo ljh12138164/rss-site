@@ -10,9 +10,14 @@ import {
   type CookieState,
   runZhihuCookieRefresh
 } from '../../../server/api/src/maintenance/zhihu-cookie'
-import { RETENTION_COMMAND } from '../../../server/api/src/setup/cron'
+import {
+  INGESTION_RUN_RETENTION_DAYS,
+  RETENTION_DAYS,
+  TOMBSTONE_RETENTION_DAYS
+} from '../../../server/api/src/setup/cron'
 import { getBusinessDatabase } from './business-db'
 import { updateContent } from './content-update'
+import { pruneNewsEventDatabase, pruneNewsEventMemoryAndDisk } from './news-event-processing'
 
 function encryptionKey() {
   const key = Buffer.from(process.env.MAINTENANCE_ENCRYPTION_KEY ?? '', 'base64')
@@ -82,13 +87,138 @@ export async function refreshBusinessCookie() {
 
 export async function retainBusinessData() {
   const client = getBusinessDatabase().client
-  return client.begin(async (tx) => {
-    const [lock] = await tx`select pg_try_advisory_xact_lock(734105982) as acquired`
-    if (!lock.acquired) return { status: 'busy' }
-    // Fixed, versioned SQL; never accepts SQL from a request.
-    await tx.unsafe(RETENTION_COMMAND)
-    return { status: 'retained' }
+  const outcome = await client.begin(async (tx) => {
+    const [lock] = await tx<
+      { acquired: boolean }[]
+    >`select pg_try_advisory_xact_lock(734105982) as acquired`
+    if (!lock.acquired) return null
+    await tx`select set_config('app.retention_cleanup', 'on', true)`
+
+    const staleHotItems = await tx<{ section: string }[]>`
+      delete from public.hot_items as item
+      where item.last_seen_at < now() - ${RETENTION_DAYS} * interval '1 day'
+      returning item.section`
+
+    const deletedArticles = await tx<{ section: string }[]>`
+      with expired_articles as (
+        select article.id
+        from public.signal_articles as article
+        where article.is_pinned = false
+          and article.last_seen_at < now() - ${RETENTION_DAYS} * interval '1 day'
+          and not exists (
+            select 1
+            from public.hot_items as item
+            where item.article_id = article.id
+          )
+          and not exists (
+            select 1
+            from public.ai_event_articles as event_article
+            where event_article.article_id = article.id
+          )
+          and not exists (
+            select 1
+            from public.ai_events as event
+            where event.auto_article_id = article.id
+          )
+        order by article.last_seen_at
+        limit 1000
+      )
+      delete from public.signal_articles as article
+      using expired_articles
+      where article.id = expired_articles.id
+      returning article.section`
+
+    const deletedRuns = await tx<{ id: string }[]>`
+      delete from public.ingestion_runs as run
+      where run.started_at < now() - ${INGESTION_RUN_RETENTION_DAYS} * interval '1 day'
+        and not exists (
+          select 1
+          from public.hot_items as item
+          where item.batch_id = run.id
+        )
+        and not exists (
+          select 1
+          from public.source_status as source_state
+          where source_state.last_batch_id = run.id
+        )
+      returning run.id`
+
+    const deletedModels = await tx<{ slug: string }[]>`
+      delete from public.ai_models as model
+      where model.last_seen_at < now() - ${RETENTION_DAYS} * interval '1 day'
+        and exists (
+          select 1
+          from public.ai_models as recent
+          where recent.last_seen_at >= now() - ${RETENTION_DAYS} * interval '1 day'
+        )
+      returning model.slug`
+
+    const deletedSkills = await tx<{ skill_id: string }[]>`
+      delete from public.skill_details as skill
+      where skill.last_seen_at < now() - ${RETENTION_DAYS} * interval '1 day'
+        and not exists (
+          select 1
+          from public.hot_items as item
+          where item.section = 'skills'
+            and item.source_key = skill.skill_id
+        )
+      returning skill.skill_id`
+
+    const deletedTombstones = await tx<{ key: string }[]>`
+      with expired_tombstones as (
+        select tombstone.kind, tombstone.key
+        from public.content_tombstones as tombstone
+        where tombstone.kind = 'news'
+          and tombstone.removed_at < now() - ${TOMBSTONE_RETENTION_DAYS} * interval '1 day'
+        order by tombstone.removed_at
+        limit 2000
+      )
+      delete from public.content_tombstones as tombstone
+      using expired_tombstones
+      where tombstone.kind = expired_tombstones.kind
+        and tombstone.key = expired_tombstones.key
+      returning tombstone.key`
+
+    const deletedOutbox = await tx<{ id: string }[]>`
+      delete from private.publication_outbox
+      where attempts >= 20
+        and next_attempt_at < now() - interval '7 days'
+      returning id`
+
+    const newsEvents = await pruneNewsEventDatabase(tx)
+
+    return {
+      staleHotItems: staleHotItems.length,
+      articles: deletedArticles.length,
+      ingestionRuns: deletedRuns.length,
+      aiModels: deletedModels.length,
+      skillDetails: deletedSkills.length,
+      tombstones: deletedTombstones.length,
+      deadOutbox: deletedOutbox.length,
+      newsEvents,
+      affectedSections: [...new Set(staleHotItems.map((row) => row.section))]
+    }
   })
+
+  if (!outcome) return { status: 'busy' as const }
+  const { deletedFiles } = await pruneNewsEventMemoryAndDisk(outcome.newsEvents.evictedIds)
+  return {
+    status: 'retained' as const,
+    deleted: {
+      staleHotItems: outcome.staleHotItems,
+      articles: outcome.articles,
+      ingestionRuns: outcome.ingestionRuns,
+      aiModels: outcome.aiModels,
+      skillDetails: outcome.skillDetails,
+      tombstones: outcome.tombstones,
+      deadOutbox: outcome.deadOutbox,
+      withdrawnNewsInputs: outcome.newsEvents.withdrawnInputs,
+      newsEventVectors: outcome.newsEvents.deletedVectors,
+      newsEventInputs: outcome.newsEvents.deletedInputs,
+      vectorFiles: deletedFiles
+    },
+    affectedSections: outcome.affectedSections
+  }
 }
 
 export async function retainHotRankingGenerations() {
@@ -99,28 +229,43 @@ export async function retainHotRankingGenerations() {
 
 export async function drainPublicationOutbox() {
   const client = getBusinessDatabase().client
-  return client.begin(async (tx) => {
-    const rows =
-      await tx`select id,payload from private.publication_outbox where next_attempt_at<=now() order by next_attempt_at for update skip locked limit 5`
-    let accepted = 0
-    for (const row of rows) {
-      const payload = row.payload as { section: string; source: string; id: string; title: string }
-      try {
-        const result = await updateContent({
-          section: `/${payload.section}`,
-          source: payload.source,
-          publicationId: row.id,
-          durablePublication: true,
-          article: { id: payload.id, title: payload.title, previousTitle: payload.title }
-        })
-        if (!result.cacheInvalidated || !result.publicationAccepted)
-          throw new Error('publication_unavailable')
-        await tx`delete from private.publication_outbox where id=${row.id}`
-        accepted++
-      } catch {
-        await tx`update private.publication_outbox set attempts=attempts+1,next_attempt_at=now()+interval '5 minutes' where id=${row.id}`
-      }
+  // Claim a lease and advance next_attempt_at inside a short transaction so HTTP calls never hold DB locks.
+  const rows = await client.begin(
+    (tx) =>
+      tx<{ id: string; payload: unknown }[]>`
+        with claimed as (
+          select id
+          from private.publication_outbox
+          where next_attempt_at <= now()
+          order by next_attempt_at
+          limit 20
+          for update skip locked
+        )
+        update private.publication_outbox as outbox
+        set attempts = outbox.attempts + 1,
+            next_attempt_at = now() + interval '5 minutes'
+        from claimed
+        where outbox.id = claimed.id
+        returning outbox.id, outbox.payload`
+  )
+  let accepted = 0
+  for (const row of rows) {
+    const payload = row.payload as { section: string; source: string; id: string; title: string }
+    try {
+      const result = await updateContent({
+        section: `/${payload.section}`,
+        source: payload.source,
+        publicationId: row.id,
+        durablePublication: true,
+        article: { id: payload.id, title: payload.title, previousTitle: payload.title }
+      })
+      if (!result.cacheInvalidated || !result.publicationAccepted)
+        throw new Error('publication_unavailable')
+      await client`delete from private.publication_outbox where id=${row.id}`
+      accepted++
+    } catch {
+      // Claim already deferred next_attempt_at by 5 minutes; keep the row for retry.
     }
-    return { processed: rows.length, accepted }
-  })
+  }
+  return { processed: rows.length, accepted }
 }

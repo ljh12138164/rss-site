@@ -2,6 +2,8 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, opendir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { convert } from 'html-to-text'
+import type { TransactionSql } from 'postgres'
+import { RETENTION_DAYS } from '../../../server/api/src/setup/cron'
 import { renderArticleContent } from './article-content'
 import { getBusinessDatabase } from './business-db'
 import {
@@ -17,10 +19,20 @@ import {
 import { linkNewsEvent } from './news-event-repository'
 
 type Job = NewsInput & { token: string }
-type VectorEntry = { id: string; version: string; unit: Float32Array }
+type VectorEntry = { id: string; version: string; unit: Float32Array; reportedAtMs: number }
 type WorkOutcome = 'completed' | 'advanced' | 'repaired' | 'summarized' | 'retries' | 'skipped'
+const NEWS_EVENT_WINDOW_DAYS = RETENTION_DAYS
+const MAX_NEWS_FAILURES = 8
+const NEWS_WORKER_LEASE_MINUTES = 2
 const vectors = new Map<string, VectorEntry>()
 let lastSequence = '0'
+
+function evictExpiredMemoryVectors() {
+  const cutoff = Date.now() - NEWS_EVENT_WINDOW_DAYS * 86400_000
+  for (const [id, entry] of vectors) {
+    if (entry.reportedAtMs < cutoff) vectors.delete(id)
+  }
+}
 
 // Vector files are created on the runtime volume and must not enter Next.js build traces.
 const cacheDir = () => process.env.NEWS_EVENT_CACHE_DIR || '/app/data/news-event-vectors'
@@ -56,6 +68,7 @@ async function cachedEmbedding(row: NewsInput, signal: AbortSignal) {
 }
 
 async function refreshIndex(signal: AbortSignal) {
+  evictExpiredMemoryVectors()
   const sql = getBusinessDatabase().client
   const [tip] = await sql`select coalesce(max(seq),0)::text as seq from private.news_event_vectors`
   if (BigInt(tip.seq) < BigInt(lastSequence)) {
@@ -63,17 +76,39 @@ async function refreshIndex(signal: AbortSignal) {
     lastSequence = '0'
   }
   for (;;) {
-    const rows = await sql`select seq::text as cursor,input_id as id,version::text,cache_key
-      from private.news_event_vectors where seq>${lastSequence}::bigint order by seq limit 256`
+    const rows = await sql<
+      {
+        cursor: string
+        id: string
+        version: string
+        cache_key: string
+        reported_at: string | Date | null
+        in_window: boolean | null
+      }[]
+    >`select v.seq::text as cursor,v.input_id as id,v.version::text,v.cache_key,i.reported_at,
+      (i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day') as in_window
+      from private.news_event_vectors v
+      left join private.news_event_inputs i on i.id=v.input_id and i.version=v.version
+      where v.seq>${lastSequence}::bigint order by v.seq limit 256`
     for (const row of rows) {
       signal.throwIfAborted()
+      if (!row.reported_at || !row.in_window) {
+        vectors.delete(row.id)
+        lastSequence = row.cursor
+        continue
+      }
       const unit = await readVector(row.cache_key)
       if (!unit) {
         await sql`delete from private.news_event_vectors where input_id=${row.id} and seq=${row.cursor}`
         vectors.delete(row.id)
         return false
       }
-      vectors.set(row.id, { id: row.id, version: row.version, unit })
+      vectors.set(row.id, {
+        id: row.id,
+        version: row.version,
+        unit,
+        reportedAtMs: new Date(row.reported_at).getTime()
+      })
       lastSequence = row.cursor
     }
     if (rows.length < 256) return true
@@ -88,7 +123,10 @@ async function claimNews() {
     if (busy) return
     const [job] = await tx<Job[]>`with next as (
       select id from private.news_event_inputs
-      where (status='pending' and retry_at<=now()) or (status='running' and lease_until<=now())
+      where article_id is not null
+        and reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+        and failures < ${MAX_NEWS_FAILURES}
+        and ((status='pending' and retry_at<=now()) or (status='running' and lease_until<=now()))
       order by reported_at,id limit 1 for update skip locked
     ) update private.news_event_inputs i set status='running',token=${randomUUID()},lease_until=now()+interval '2 minutes'
       from next where i.id=next.id returning i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at,i.token`
@@ -135,6 +173,7 @@ async function repairVector(signal: AbortSignal) {
     NewsInput[]
   >`select i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at
     from private.news_event_inputs i where i.status in ('single','review','approved','dismissed')
+    and i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
     and not exists(select from private.news_event_vectors v where v.input_id=i.id and v.version=i.version)
     order by i.reported_at,i.id limit 1`
   if (!row) return false
@@ -160,7 +199,7 @@ async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefi
     }[]
   >`select a.id, s.revision, a.title, a.url, a.summary, a.content_html
     from private.news_article_summaries s join public.signal_articles a on a.id=s.article_id
-    where not s.finished and s.retry_at<=now() order by s.retry_at,s.article_id limit 1`
+    where not s.finished and s.failures < ${MAX_NEWS_FAILURES} and s.retry_at<=now() order by s.retry_at,s.article_id limit 1`
   if (!job) return
 
   try {
@@ -247,21 +286,33 @@ let summaryNext = true
 
 export async function processNewsEventBatch() {
   const sql = getBusinessDatabase().client
-  // Hold the same advisory lock across both processors, including every model request.
-  return sql.begin(async (tx) => {
-    const totals = {
-      completed: 0,
-      repaired: 0,
-      summarized: 0,
-      retries: 0,
-      replayed: 0,
-      advanced: 0
-    }
-    const [lock] = await tx`select pg_try_advisory_xact_lock(734105983) as acquired`
-    if (!lock.acquired) return totals
+  const totals = {
+    completed: 0,
+    repaired: 0,
+    summarized: 0,
+    retries: 0,
+    replayed: 0,
+    advanced: 0
+  }
+  const owner = randomUUID()
+  // Lease coordination outside any database transaction so model calls never pin connections or vacuum.
+  const [lease] = await sql<{ owner: string }[]>`
+    update private.news_event_worker_lease
+    set owner=${owner}, lease_until=now()+${NEWS_WORKER_LEASE_MINUTES} * interval '1 minute'
+    where singleton and (lease_until is null or lease_until<=now())
+    returning owner`
+  if (!lease) return totals
+
+  try {
     const deadline = Date.now() + 90_000
     Object.assign(totals, await replayStoredSuggestions())
     for (let count = 0; count < 8 && Date.now() < deadline - 1000; count++) {
+      const [renewed] = await sql<{ owner: string }[]>`
+        update private.news_event_worker_lease
+        set lease_until=now()+${NEWS_WORKER_LEASE_MINUTES} * interval '1 minute'
+        where singleton and owner=${owner} and lease_until>now()
+        returning owner`
+      if (!renewed) break
       const signal = AbortSignal.timeout(Math.min(deadline - Date.now(), 45_000))
       let runSummary = summaryNext
       summaryNext = !runSummary
@@ -277,30 +328,68 @@ export async function processNewsEventBatch() {
       if (outcome === 'retries') break
     }
     return totals
-  })
+  } finally {
+    await sql`
+      update private.news_event_worker_lease
+      set owner=null, lease_until=null
+      where singleton and owner=${owner}`.catch(() => {})
+  }
 }
 
-// Keep unfinished inputs, links needed for replay, and published evidence after article retention.
-export async function retainNewsEventCache() {
-  const sql = getBusinessDatabase().client
-  const removed = await sql`with expired as (
+export async function pruneNewsEventDatabase(tx: TransactionSql) {
+  const withdrawn = await tx<{ id: string }[]>`with stale as (
+    select id from private.news_event_inputs
+    where status in ('pending','running')
+      and (
+        article_id is null
+        or reported_at < now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+        or failures >= ${MAX_NEWS_FAILURES}
+      )
+    order by reported_at limit 2000
+  ) update private.news_event_inputs i
+    set status='withdrawn', token=null, lease_until=null
+    from stale where i.id=stale.id returning i.id`
+
+  const expiredVectors = await tx<{ input_id: string }[]>`with expired as (
+    select v.input_id from private.news_event_vectors v
+    join private.news_event_inputs i on i.id=v.input_id
+    where i.reported_at < now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+    limit 2000
+  ) delete from private.news_event_vectors v using expired where v.input_id=expired.input_id returning v.input_id`
+
+  const removed = await tx<{ id: string }[]>`with expired as (
     select i.id from private.news_event_inputs i
     where i.article_id is null and i.status in ('single','dismissed','withdrawn')
       and not exists(select from private.news_event_evidence e where e.input_id=i.id)
       and not exists(select from private.news_event_inputs r where r.status='review'
         and (r.suggestion->'candidates') @> jsonb_build_array(jsonb_build_object('id',i.id)))
-      and not exists(select from private.news_event_inputs p where p.status in ('pending','running')
-        and p.initial_backfill)
-    order by i.reported_at limit 1000
+    order by i.reported_at limit 2000
   ) delete from private.news_event_inputs i using expired where i.id=expired.id returning i.id`
-  for (const row of removed) vectors.delete(row.id)
-  const retained = await sql`select distinct cache_key from private.news_event_vectors`
+
+  return {
+    withdrawnInputs: withdrawn.length,
+    deletedVectors: expiredVectors.length,
+    deletedInputs: removed.length,
+    evictedIds: [
+      ...new Set([...expiredVectors.map((r) => r.input_id), ...removed.map((r) => r.id)])
+    ]
+  }
+}
+
+export async function pruneNewsEventMemoryAndDisk(evictedIds: readonly string[]) {
+  for (const id of evictedIds) vectors.delete(id)
+  evictExpiredMemoryVectors()
+  const sql = getBusinessDatabase().client
+  const retained = await sql<
+    { cache_key: string }[]
+  >`select distinct cache_key from private.news_event_vectors`
   const live = new Set(retained.map((r) => r.cache_key))
+  let deletedFiles = 0
   let directory: import('node:fs').Dir
   try {
     directory = await opendir(cacheDir())
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { deletedFiles }
     throw error
   }
   for await (const entry of directory) {
@@ -312,10 +401,20 @@ export async function retainNewsEventCache() {
       continue
     const path = join(/*turbopackIgnore: true*/ cacheDir(), entry.name)
     try {
-      if ((await stat(/*turbopackIgnore: true*/ path)).mtimeMs < Date.now() - 7 * 86400_000)
+      if ((await stat(/*turbopackIgnore: true*/ path)).mtimeMs < Date.now() - 7 * 86400_000) {
         await unlink(path)
+        deletedFiles++
+      }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
   }
+  return { deletedFiles }
+}
+
+// Keep unfinished links needed for replay and published evidence after article retention.
+export async function retainNewsEventCache() {
+  const dbResult = await getBusinessDatabase().client.begin((tx) => pruneNewsEventDatabase(tx))
+  const diskResult = await pruneNewsEventMemoryAndDisk(dbResult.evictedIds)
+  return { ...dbResult, ...diskResult }
 }

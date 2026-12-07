@@ -36,6 +36,9 @@ CREATE TABLE private.maintenance_state (name text PRIMARY KEY, value jsonb NOT N
 CREATE FUNCTION public.notify_deleted_articles() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
+  IF coalesce(current_setting('app.retention_cleanup', true), '') = 'on' THEN
+    RETURN NULL;
+  END IF;
   INSERT INTO private.publication_outbox(payload)
     SELECT jsonb_build_object('section',section,'source',source,'id',id,'title',title)
     FROM deleted_articles;
