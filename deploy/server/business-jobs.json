@@ -33,13 +33,6 @@
     "path": "/cron/signals/google-ai"
   },
   {
-    "source": "antigravity",
-    "name": "signal-ingest-antigravity",
-    "schedule": "35 1-23/3 * * *",
-    "path": "/cron/signals/antigravity",
-    "utcHourModulo9": 4
-  },
-  {
     "source": "qwen",
     "name": "signal-ingest-qwen",
     "schedule": "25 0-23/3 * * *",
@@ -290,6 +283,13 @@
     "name": "signal-ingest-cloudflare-blog",
     "schedule": "30 1-23/3 * * *",
     "path": "/cron/signals/cloudflare-blog",
+    "utcHourModulo9": 4
+  },
+  {
+    "source": "antigravity",
+    "name": "signal-ingest-antigravity",
+    "schedule": "35 1-23/3 * * *",
+    "path": "/cron/signals/antigravity",
     "utcHourModulo9": 4
   },
   {
@@ -595,6 +595,13 @@
     "name": "signal-ingest-liquidai",
     "schedule": "17 0-23/3 * * *",
     "path": "/cron/signals/liquidai",
+    "utcHourModulo9": 0
+  },
+  {
+    "source": "meta-ai",
+    "name": "signal-ingest-meta-ai",
+    "schedule": "18 0-23/3 * * *",
+    "path": "/cron/signals/meta-ai",
     "utcHourModulo9": 0
   },
   {

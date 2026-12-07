@@ -73,6 +73,7 @@ const MATHML_TAGS = [
 
 const KATEX_WRAPPER_CLASSES = new Set(['katex', 'katex-mathml', 'katex-display'])
 const LIQUID_AI_ARTICLE = /^https:\/\/(?:www\.)?liquid\.ai\/blog\//i
+const META_AI_ARTICLE = /^https:\/\/ai\.meta\.com\/blog\//i
 const VGC_ARTICLE = /^https:\/\/www\.videogameschronicle\.com\/(?:news|guide|review|features)\//i
 
 const BLOG_IMAGE_DOMAINS = [
@@ -81,6 +82,7 @@ const BLOG_IMAGE_DOMAINS = [
   [/^https:\/\/miles\.radixark\.com\/blogs\//i, ['miles.radixark.com']],
   [/^https:\/\/allenai\.org\/blog\//i, ['allenai.org', 'www.datocms-assets.com']],
   [LIQUID_AI_ARTICLE, ['liquid.ai', 'aypchzzf9pftwuto.public.blob.vercel-storage.com']],
+  [META_AI_ARTICLE, ['ai.meta.com', 'fbcdn.net', 'fbsbx.com']],
   [VGC_ARTICLE, ['videogameschronicle.com']],
   [
     /^https:\/\/hunyuan\.tencent\.com\/research\//i,
@@ -110,8 +112,9 @@ export function renderArticleContent(html: string, originalUrl: string, _section
   const isHupu = /^https:\/\/(?:m|bbs)\.hupu\.com\//i.test(originalUrl)
   const isHunyuan = /^https:\/\/hunyuan\.tencent\.com\/research\//i.test(originalUrl)
   const isLiquidAi = LIQUID_AI_ARTICLE.test(originalUrl)
+  const isMetaAi = META_AI_ARTICLE.test(originalUrl)
   const isVgc = VGC_ARTICLE.test(originalUrl)
-  const supportsHostedMedia = isHunyuan || isLiquidAi
+  const supportsHostedMedia = isHunyuan || isLiquidAi || isMetaAi
   const blogImageDomains = BLOG_IMAGE_DOMAINS.find(([pattern]) => pattern.test(originalUrl))?.[1]
   const mediaUrl = isHupu
     ? hupuMediaUrl

@@ -1,6 +1,7 @@
 import path from 'node:path'
 import type { MTran } from 'mtranserver'
 import type { AiEvent } from './ai-events'
+import { splitHtmlBlocks } from './article-bilingual'
 import { renderArticleContent } from './article-content'
 import { looksLikeEnglish } from './article-language'
 import { createResultCacheKey, readResultCache, writeResultCache } from './redis-cache'
@@ -17,10 +18,24 @@ export interface EventTranslation {
   summary: string
 }
 
+export type TranslationStreamEvent =
+  | { type: 'title'; title: string; total: number }
+  | { type: 'block'; index: number; html: string; completed: number; total: number }
+  | { type: 'summary'; summary: string }
+  | { type: 'done'; translation: ArticleTranslation }
+  | { type: 'error'; error: string }
+
 type Translate = (text: string, html?: boolean) => Promise<string>
+
+interface InFlightArticleTranslation {
+  promise: Promise<ArticleTranslation>
+  events: TranslationStreamEvent[]
+  listeners: Set<(event: TranslationStreamEvent) => void>
+}
 
 let enginePromise: Promise<MTran> | undefined
 const translationsInFlight = new Map<string, Promise<unknown>>()
+const articleStreamsInFlight = new Map<string, InFlightArticleTranslation>()
 const maxDistinctTranslations = 2
 
 function modelPath(name: 'config' | 'models') {
@@ -61,10 +76,17 @@ async function translateWithMTran(text: string, html = false) {
   return engine.translate('en', 'zh', text, html)
 }
 
+function shouldTranslateHtmlBlock(block: string) {
+  if (/^<(?:pre|math)\b/i.test(block)) return false
+  const plainText = block.replace(/<[^>]*>/g, '').trim()
+  return /[A-Za-z]/.test(plainText)
+}
+
 export async function translateArticle(
   article: SignalArticle,
   section: string,
-  translate: Translate = translateWithMTran
+  translate: Translate = translateWithMTran,
+  onEvent?: (event: TranslationStreamEvent) => void
 ): Promise<ArticleTranslation> {
   const contentHtml = article.contentHtml
     ? renderArticleContent(article.contentHtml, article.url, section)
@@ -72,15 +94,46 @@ export async function translateArticle(
   const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
   if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
 
-  const title = (await translate(article.title)).trim()
-  const translatedBody = contentHtml ? await translate(contentHtml, true) : ''
-  const translatedSummary =
-    !contentHtml && article.summary ? await translate(article.summary) : null
+  const blocks = contentHtml ? splitHtmlBlocks(contentHtml) : []
+  const title = (await translate(article.title)).trim() || article.title
+  onEvent?.({ type: 'title', title, total: blocks.length })
+
+  let finalContentHtml: string | null = null
+  if (blocks.length > 0) {
+    const translatedBlocks: string[] = []
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i]
+      let sanitizedBlock = block
+      if (shouldTranslateHtmlBlock(block)) {
+        const translatedBlock = await translate(block, true)
+        sanitizedBlock = renderArticleContent(translatedBlock, article.url, section) || block
+      }
+      translatedBlocks.push(sanitizedBlock)
+      onEvent?.({
+        type: 'block',
+        index: i,
+        html: sanitizedBlock,
+        completed: i + 1,
+        total: blocks.length
+      })
+    }
+    const joined = renderArticleContent(translatedBlocks.join(''), article.url, section)
+    finalContentHtml = joined || null
+  }
+
+  let translatedSummary: string | null = null
+  if (!contentHtml && article.summary) {
+    const summaryText = (await translate(article.summary)).trim()
+    if (summaryText) {
+      translatedSummary = summaryText
+      onEvent?.({ type: 'summary', summary: summaryText })
+    }
+  }
 
   return {
-    title: title || article.title,
-    contentHtml: translatedBody ? renderArticleContent(translatedBody, article.url, section) : null,
-    summary: translatedSummary?.trim() || null
+    title,
+    contentHtml: finalContentHtml,
+    summary: translatedSummary
   }
 }
 
@@ -109,7 +162,7 @@ function isEventTranslation(value: unknown): value is EventTranslation {
   )
 }
 
-function isArticleTranslation(value: unknown): value is ArticleTranslation {
+export function isArticleTranslation(value: unknown): value is ArticleTranslation {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -125,8 +178,8 @@ function isArticleTranslation(value: unknown): value is ArticleTranslation {
 // Bump this version when the model or rendering/translation behavior changes.
 const translationCacheVersion = 'mtran-4.0.33-en-zh-v1'
 
-export async function translateArticleOnce(article: SignalArticle, section: string) {
-  const key = createResultCacheKey('translation:article', translationCacheVersion, [
+function articleCacheKey(article: SignalArticle, section: string) {
+  return createResultCacheKey('translation:article', translationCacheVersion, [
     article.id,
     article.title,
     article.contentHtml,
@@ -134,13 +187,141 @@ export async function translateArticleOnce(article: SignalArticle, section: stri
     article.url,
     section
   ])
+}
+
+function getOrStartArticleStream(key: string, article: SignalArticle, section: string) {
+  const existing = articleStreamsInFlight.get(key)
+  if (existing) return existing
+
+  const state: InFlightArticleTranslation = {
+    promise: Promise.resolve({ title: '', contentHtml: null, summary: null }),
+    events: [],
+    listeners: new Set()
+  }
+
+  const emit = (event: TranslationStreamEvent) => {
+    state.events.push(event)
+    for (const listener of state.listeners) {
+      listener(event)
+    }
+  }
+
+  const promise = runTranslationOnce(key, async () => {
+    try {
+      const result = await translateArticle(article, section, translateWithMTran, emit)
+      await writeResultCache(key, result)
+      emit({ type: 'done', translation: result })
+      return result
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message === 'ARTICLE_NOT_ENGLISH'
+          ? '当前文章不是英文内容'
+          : '暂时无法翻译，请稍后重试'
+      emit({ type: 'error', error: message })
+      throw error
+    } finally {
+      articleStreamsInFlight.delete(key)
+    }
+  })
+
+  state.promise = promise
+  articleStreamsInFlight.set(key, state)
+  return state
+}
+
+const STREAM_HEADERS = {
+  'content-type': 'application/x-ndjson; charset=utf-8',
+  'cache-control': 'no-store',
+  'x-accel-buffering': 'no'
+}
+
+export async function translateArticleOnce(article: SignalArticle, section: string) {
+  const key = articleCacheKey(article, section)
   const cached = await readResultCache(key, isArticleTranslation)
   if (cached) return cached
-  return runTranslationOnce(key, async () => {
-    const result = await translateArticle(article, section)
-    await writeResultCache(key, result)
-    return result
+  return getOrStartArticleStream(key, article, section).promise
+}
+
+export async function translateArticleStream(
+  article: SignalArticle,
+  section: string,
+  signal?: AbortSignal
+): Promise<Response> {
+  const key = articleCacheKey(article, section)
+  const cached = await readResultCache(key, isArticleTranslation)
+  const encoder = new TextEncoder()
+
+  if (cached) {
+    const payload = encoder.encode(`${JSON.stringify({ type: 'done', translation: cached })}\n`)
+    return new Response(payload, { headers: STREAM_HEADERS })
+  }
+
+  const contentHtml = article.contentHtml
+    ? renderArticleContent(article.contentHtml, article.url, section)
+    : ''
+  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
+  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
+
+  const job = getOrStartArticleStream(key, article, section)
+  let listener: ((event: TranslationStreamEvent) => void) | undefined
+  let onAbort: (() => void) | undefined
+
+  const cleanup = () => {
+    if (listener) {
+      job.listeners.delete(listener)
+      listener = undefined
+    }
+    if (onAbort && signal) {
+      signal.removeEventListener('abort', onAbort)
+      onAbort = undefined
+    }
+  }
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (signal?.aborted) {
+        controller.close()
+        return
+      }
+      let closed = false
+      const push = (event: TranslationStreamEvent) => {
+        if (closed) return
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+        if (event.type === 'done' || event.type === 'error') {
+          closed = true
+          cleanup()
+          controller.close()
+        }
+      }
+
+      for (const buffered of job.events) {
+        push(buffered)
+        if (closed) return
+      }
+
+      listener = push
+      job.listeners.add(listener)
+
+      if (signal) {
+        onAbort = () => {
+          if (closed) return
+          closed = true
+          cleanup()
+          try {
+            controller.close()
+          } catch {
+            // Stream may already be closed
+          }
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+      }
+    },
+    cancel() {
+      cleanup()
+    }
   })
+
+  return new Response(stream, { headers: STREAM_HEADERS })
 }
 
 export async function translateEvent(

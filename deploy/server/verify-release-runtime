@@ -68,12 +68,12 @@ with runs as (
     ('elevenlabs', 'succeeded', now()), ('sierra', 'succeeded', now()), ('sherwood', 'succeeded', now()),
     ('restofworld', 'succeeded', now()), ('semafor', 'succeeded', now()), ('supabase', 'succeeded', now()),
     ('huggingface', 'succeeded', now()), ('lmsys', 'succeeded', now()), ('allenai', 'succeeded', now()), ('hunyuan', 'succeeded', now()),
-    ('liquidai', 'succeeded', now()), ('vgc', 'succeeded', now())
+    ('liquidai', 'succeeded', now()), ('meta-ai', 'succeeded', now()), ('vgc', 'succeeded', now())
   returning id, source
 )
 insert into public.source_status (source, section, item_count, last_success_at, last_batch_id)
 select runs.source, sections.section, 0, now(), runs.id
-from runs join (values ('metr', 'ai'), ('vercel', 'technology'), ('yystv', 'games'), ('elevenlabs', 'ai'), ('sierra', 'ai'), ('sherwood', 'finance'), ('restofworld', 'news'), ('semafor', 'news'), ('supabase', 'technology'), ('huggingface', 'ai'), ('lmsys', 'ai'), ('allenai', 'ai'), ('hunyuan', 'ai'), ('liquidai', 'ai'), ('vgc', 'games'))
+from runs join (values ('metr', 'ai'), ('vercel', 'technology'), ('yystv', 'games'), ('elevenlabs', 'ai'), ('sierra', 'ai'), ('sherwood', 'finance'), ('restofworld', 'news'), ('semafor', 'news'), ('supabase', 'technology'), ('huggingface', 'ai'), ('lmsys', 'ai'), ('allenai', 'ai'), ('hunyuan', 'ai'), ('liquidai', 'ai'), ('meta-ai', 'ai'), ('vgc', 'games'))
   as sections(source, section) using (source);
 SQL
 docker run -d --name "$WEB" --network "$NETWORK" --network-alias web -p 127.0.0.1:18101:3000 \
@@ -168,7 +168,7 @@ begin
     or not has_table_privilege('rss_site_app','private.news_event_inputs','update') then
     raise exception 'Full news-event backfill or worker grant failed';
   end if;
-  if (select count(*) from private.business_cron_jobs)<>136
+  if (select count(*) from private.business_cron_jobs)<>137
     or exists (select 1 from private.business_cron_jobs where verified)
     or exists (select 1 from cron.job where jobname like 'rss-site-%'
       and jobname not in ('rss-site-cron-history-cleanup','rss-site-cron-pending') and active)
@@ -275,8 +275,8 @@ docker exec "$WEB" bun apps/web/scripts/render-cron-sql.mjs |
 docker exec -i "$RESTORE" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
   if current_setting('cron.launch_active_jobs')<>'off'
-    or (select count(*) from private.business_cron_jobs)<>136
-    or (select count(*) from cron.job)<>138
+    or (select count(*) from private.business_cron_jobs)<>137
+    or (select count(*) from cron.job)<>139
     or has_table_privilege('rss_site_app','private.business_cron_settings','select')
     or has_function_privilege('rss_site_app','private.dispatch_business_job(text,integer)','execute')
     or has_function_privilege('rss_site_app','private.activate_business_jobs(jsonb)','execute')

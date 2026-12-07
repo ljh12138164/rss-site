@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-06 Meta AI Blog
+
+- 分支 `feat/meta-ai-source`，目标 `master`。`/meta/ai/blog` 全文修复已同步部署至自建主实例 `ljh12138164/RSSHub` `master`（`2a58653932`），站点注册 `meta-ai` 至 AI 分区并放行 `fbcdn.net` / `fbsbx.com` 图片与视频，12 篇实时 `ingestSignal` + 阅读清洗全量通过，详见 [接入记录](docs/development/meta-ai-source.md)。合并后由 ECS 生产门禁自动试抓并激活。
+
 ## 2026-12-06 RSSHub 抓取降频
 
 - 分支 `feat/rsshub-nine-hour-cadence`，目标 `master`，[站点 PR](https://github.com/ljh12138164/rss-site/pulls?q=is%3Apr+head%3Afeat%2Frsshub-nine-hour-cadence)。63 个使用 Vercel RSSHub 的任务调整到每 9 小时采集，已通过本地 PostgreSQL 跨午夜验证。合并后由 ECS 发布应用。见[开发记录](docs/development/rsshub-nine-hour-cadence.md)。

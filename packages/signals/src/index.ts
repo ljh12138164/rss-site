@@ -809,7 +809,7 @@ export const newsSources = [
   }
 ] as const
 
-// AI 平台 (29)
+// AI 平台 (35)
 export const aiSources = [
   {
     id: 'openai',
@@ -1114,6 +1114,19 @@ export const aiSources = [
     isArticle: true,
     cronSchedule: '17 0,6,12,18 * * *',
     cronJobName: 'signal-ingest-liquidai'
+  },
+  {
+    id: 'meta-ai',
+    name: 'Meta AI Blog',
+    code: 'MA',
+    shortName: 'Meta AI',
+    description: 'Meta AI 官方研究、开源模型与技术博客全文',
+    section: 'ai',
+    itemLimit: 12,
+    rsshubPath: '/meta/ai/blog',
+    isArticle: true,
+    cronSchedule: '18 0,6,12,18 * * *',
+    cronJobName: 'signal-ingest-meta-ai'
   },
   {
     id: 'lilian-weng',
@@ -1970,6 +1983,7 @@ const cronSourceOrder: readonly SignalSourceId[] = [
   'allenai',
   'hunyuan',
   'liquidai',
+  'meta-ai',
   'rust-blog',
   'go-blog',
   'svelte-blog',

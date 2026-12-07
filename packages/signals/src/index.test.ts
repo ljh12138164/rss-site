@@ -22,11 +22,11 @@ import {
 } from './index.js'
 
 describe('@rss-site/signals', () => {
-  it('defines 7 sections and 132 sources', () => {
+  it('defines 7 sections and 133 sources', () => {
     expect(signalSections).toHaveLength(7)
     expect(listSignalSections()).toHaveLength(7)
-    expect(signalSources).toHaveLength(132)
-    expect(SIGNAL_CRON_JOBS).toHaveLength(132)
+    expect(signalSources).toHaveLength(133)
+    expect(SIGNAL_CRON_JOBS).toHaveLength(133)
   })
 
   it('correctly maps all section counts', () => {
@@ -34,7 +34,7 @@ describe('@rss-site/signals', () => {
     expect(technologyArticleSources).toHaveLength(41)
     expect(skillSources).toHaveLength(2)
     expect(newsSources).toHaveLength(10)
-    expect(aiSources).toHaveLength(34)
+    expect(aiSources).toHaveLength(35)
     expect(socialSources).toHaveLength(12)
     expect(financeSources).toHaveLength(13)
     expect(gameSources).toHaveLength(19)
@@ -73,6 +73,7 @@ describe('@rss-site/signals', () => {
     expect(isSignalSourceId('allenai')).toBe(true)
     expect(isSignalSourceId('hunyuan')).toBe(true)
     expect(isSignalSourceId('liquidai')).toBe(true)
+    expect(isSignalSourceId('meta-ai')).toBe(true)
     expect(isSignalSourceId('rust-blog')).toBe(true)
     expect(isSignalSourceId('ruanyifeng')).toBe(true)
     expect(isSignalSourceId('chrome')).toBe(true)
@@ -181,6 +182,9 @@ describe('@rss-site/signals', () => {
     )
     expect(resolveSignalFeedUrl(getSignalSource('liquidai'), 'https://rss.ljhboard.cn')).toBe(
       'https://rss.ljhboard.cn/liquidai/blog'
+    )
+    expect(resolveSignalFeedUrl(getSignalSource('meta-ai'), 'https://rss.ljhboard.cn')).toBe(
+      'https://rss.ljhboard.cn/meta/ai/blog'
     )
     expect(resolveSignalFeedUrl(getSignalSource('chinatalk'), 'https://rss.ljhboard.cn')).toBe(
       'https://rss.ljhboard.cn/substack/subscribe/chinatalk'
