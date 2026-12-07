@@ -5,7 +5,7 @@ console.log(
     [
       ...productionSignalJobs,
       { source: 'news-events', schedule: '* * * * *', path: '/cron/maintenance/news-events' },
-      { source: 'retention', schedule: '30 5 * * *', path: '/cron/maintenance/retention' },
+      { source: 'retention', schedule: '30 1-23/2 * * *', path: '/cron/maintenance/retention' },
       {
         source: 'hot-ranking-log-retention',
         schedule: '10 * * * *',

@@ -151,6 +151,8 @@ values
 SQL
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18101/cron/maintenance/hot-ranking-log-retention)" = 401
 curl -fsS -X POST http://127.0.0.1:18101/cron/maintenance/hot-ranking-log-retention   -H 'Authorization: Bearer ci-cron-only' | grep -F '"status":"retained"' >/dev/null
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18101/cron/maintenance/retention)" = 401
+curl -fsS -X POST http://127.0.0.1:18101/cron/maintenance/retention -H 'Authorization: Bearer ci-cron-only' | grep -F '"status":"retained"' | grep -F '"deleted":{' >/dev/null
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 do $$
 declare
@@ -158,6 +160,9 @@ declare
   slot timestamptz;
   dispatched bigint;
   dispatched_at timestamptz[] := '{}';
+  retention_outbox_before bigint;
+  retention_tombstone_before bigint;
+  normal_outbox_before bigint;
 begin
   if exists (select 1 from private.hot_ranking_generations where batch_id='550e8400-e29b-41d4-a716-446655440002')
     or not exists (select 1 from private.hot_ranking_generations where batch_id='550e8400-e29b-41d4-a716-446655440000') then
@@ -165,9 +170,33 @@ begin
   end if;
   if exists(select 1 from public.signal_articles a where a.section='news' and not exists(
     select 1 from private.news_event_inputs i where i.source=a.source and i.source_key=a.source_key))
-    or not has_table_privilege('rss_site_app','private.news_event_inputs','update') then
+    or not has_table_privilege('rss_site_app','private.news_event_inputs','update')
+    or not has_table_privilege('rss_site_app','private.news_event_worker_lease','select')
+    or not has_table_privilege('rss_site_app','private.news_event_worker_lease','update') then
     raise exception 'Full news-event backfill or worker grant failed';
   end if;
+  begin
+    insert into public.signal_articles (section, source, source_key, title, url, summary)
+    values ('news', 'xinhua', 'retention-smoke-nonindexable', 'Retention smoke nonindexable', 'https://example.com/ret-1', 'Share'),
+           ('technology', 'github-blog', 'retention-smoke-normal', 'Retention smoke normal', 'https://example.com/ret-2', 'Normal readable summary');
+    select count(*) into retention_outbox_before from private.publication_outbox;
+    select count(*) into retention_tombstone_before from public.content_tombstones;
+    perform set_config('app.retention_cleanup', 'on', true);
+    delete from public.signal_articles where source_key = 'retention-smoke-nonindexable';
+    if (select count(*) from private.publication_outbox) <> retention_outbox_before
+       or (select count(*) from public.content_tombstones) <> retention_tombstone_before then
+      raise exception 'Retention cleanup unexpectedly queued outbox or wrote non-indexable tombstone';
+    end if;
+    perform set_config('app.retention_cleanup', 'off', true);
+    select count(*) into normal_outbox_before from private.publication_outbox;
+    delete from public.signal_articles where source_key = 'retention-smoke-normal';
+    if (select count(*) from private.publication_outbox) <> normal_outbox_before + 1 then
+      raise exception 'Manual article deletion did not queue publication_outbox';
+    end if;
+    raise exception 'retention-smoke-rollback';
+  exception when raise_exception then
+    if sqlerrm <> 'retention-smoke-rollback' then raise; end if;
+  end;
   if (select count(*) from private.business_cron_jobs)<>136
     or exists (select 1 from private.business_cron_jobs where verified)
     or exists (select 1 from cron.job where jobname like 'rss-site-%'

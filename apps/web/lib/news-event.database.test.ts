@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: state.client }) }))
 
-import { processNewsEventBatch } from './news-event-processing'
+import { processNewsEventBatch, pruneNewsEventDatabase } from './news-event-processing'
 import {
   listNewsEvents,
   readNewsEvent,
@@ -32,8 +32,10 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
     vi.stubEnv('NEWS_EVENT_CACHE_DIR', dir)
     state.client = sql
     try {
-      await sql.unsafe(`create schema private; create table signal_articles(id uuid primary key default gen_random_uuid(),source text default 'source',source_key text,section text default 'news',title text,summary text,content_html text,url text default 'https://example.org/a',published_at timestamptz,first_seen_at timestamptz default now());
-        insert into signal_articles(source_key,title,published_at) values('a','First report','2020-01-01'),('b','Follow-up','2020-01-05');
+      await sql.unsafe(`create schema private;
+        create table content_tombstones(kind text not null, key text not null, removed_at timestamptz not null default now(), primary key (kind, key));
+        create table signal_articles(id uuid primary key default gen_random_uuid(),source text default 'source',source_key text,section text default 'news',title text,summary text,content_html text,url text default 'https://example.org/a',published_at timestamptz,first_seen_at timestamptz default now());
+        insert into signal_articles(source_key,title,published_at) values('a','First report',now() - interval '5 days'),('b','Follow-up',now() - interval '3 days');
         insert into signal_articles(section,source_key,title) values('ai','other','Other section');`)
       const migrate = readFileSync(
         new URL('../../../deploy/postgres/migrations/035-news-events.sql', import.meta.url),
@@ -49,6 +51,15 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         'utf8'
       ).replaceAll('to rss_site_app;', 'to current_user;')
       await sql.unsafe(summaryMigration)
+      const retentionMigration = readFileSync(
+        new URL(
+          '../../../deploy/postgres/migrations/039-retention-and-news-window.sql',
+          import.meta.url
+        ),
+        'utf8'
+      ).replaceAll('to rss_site_app;', 'to current_user;')
+      await sql.unsafe(retentionMigration)
+      await sql.unsafe(retentionMigration)
       const vector = Array<number>(1024).fill(0)
       vector[0] = 1
       let fail = true
@@ -104,7 +115,7 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         latest: { fact: 'Follow-up', articleId: followUp.id }
       })
       decision = 'support'
-      await sql`insert into signal_articles(source_key,title,published_at) values('c','Another account','2020-01-06')`
+      await sql`insert into signal_articles(source_key,title,published_at) values('c','Another account',now() - interval '2 days')`
       const batches = await Promise.all([processNewsEventBatch(), processNewsEventBatch()])
       expect(batches.reduce((n, b) => n + b.completed, 0)).toBe(1)
       expect((await listNewsEvents())[0].nodes).toBe(2)
@@ -125,9 +136,9 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       expect((await processNewsEventBatch()).repaired).toBe(2)
 
       await sql`insert into signal_articles(source_key,title,summary,published_at) values
-        ('legacy','Further update',null,'2020-01-10'),
-        ('roundup','地方新闻精选 | Further update','Unrelated news','2020-01-11'),
-        ('stale','Outdated match',null,'2020-01-12')`
+        ('legacy','Further update',null,now() - interval '1 day'),
+        ('roundup','地方新闻精选 | Further update','Unrelated news',now() - interval '1 day'),
+        ('stale','Outdated match',null,now() - interval '1 day')`
       await sql`update private.news_event_inputs i set status='review',suggestion=jsonb_build_object(
         'decision','advance','candidate',b.id,'oldQuote',b.title,
         'newQuote',case when i.source_key='roundup' then i.excerpt else i.title end,'candidates',
@@ -238,6 +249,29 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         expect((await processNewsEventBatch()).summarized).toBe(1)
         await sql`delete from signal_articles where id=${newArticle.id}`
         expect(await readNewsSummary(newArticle.id)).toBeNull()
+
+        // Verify 60-day window skips stale backfill, withdraws deleted pending jobs, and keeps evidence.
+        await sql`insert into signal_articles(source_key,title,published_at) values
+          ('expired-old','Ancient backfill',now() - interval '75 days'),
+          ('deleted-pending','Deleted before processing',now() - interval '1 day')`
+        expect(
+          await sql`select source_key from private.news_event_inputs where source_key in ('expired-old','deleted-pending') and status='pending'`
+        ).toHaveLength(2)
+        await sql`delete from signal_articles where source_key='deleted-pending'`
+        const [withdrawnDeleted] =
+          await sql`select status,article_id from private.news_event_inputs where source_key='deleted-pending'`
+        expect(withdrawnDeleted).toEqual({ status: 'withdrawn', article_id: null })
+        expect((await processNewsEventBatch()).completed).toBe(0)
+        await sql`update private.news_event_inputs set reported_at = now() - interval '75 days' where source_key='a'`
+        const pruned = await sql.begin((tx) => pruneNewsEventDatabase(tx))
+        expect(pruned.withdrawnInputs).toBe(1)
+        expect(pruned.deletedVectors).toBe(1)
+        expect(pruned.deletedInputs).toBeGreaterThanOrEqual(1)
+        expect((await readNewsEvent(event.id)).map((x) => x.quote)).toEqual([
+          'First report',
+          'Follow-up',
+          'Further update'
+        ])
       } finally {
         if (redis) {
           await redis.del(key)
