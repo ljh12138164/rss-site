@@ -4,12 +4,14 @@ import { app } from './hono-app'
 const {
   getEvent,
   getNewsArticle,
+  readNewsEvent,
   translateArticleOnce,
   translateArticleStream,
   translateEventOnce
 } = vi.hoisted(() => ({
   getEvent: vi.fn(),
   getNewsArticle: vi.fn(),
+  readNewsEvent: vi.fn(),
   translateArticleOnce: vi.fn(),
   translateArticleStream: vi.fn(),
   translateEventOnce: vi.fn()
@@ -18,6 +20,11 @@ const {
 vi.mock('./ai-events', () => ({
   getEvent,
   validEventSlug: (slug: string) => slug.length <= 200 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)
+}))
+vi.mock('./news-event-repository', () => ({
+  listNewsEvents: vi.fn(),
+  readNewsEvent,
+  readNewsEventTimelines: vi.fn()
 }))
 vi.mock('./signal-article', () => ({ getNewsArticle }))
 vi.mock('./article-translation', () => ({
@@ -107,5 +114,49 @@ describe('Hono translation RPC', () => {
     })
     expect(response.status).toBe(400)
     expect(getEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('News event timeline RPC', () => {
+  const eventId = '660e8400-e29b-41d4-a716-446655440000'
+
+  it('rejects invalid event UUIDs', async () => {
+    const response = await app.request('/api/news/events/not-a-uuid')
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'invalid_event' })
+    expect(readNewsEvent).not.toHaveBeenCalled()
+  })
+
+  it('returns 404 when no event timeline exists', async () => {
+    readNewsEvent.mockResolvedValueOnce([])
+    const response = await app.request(`/api/news/events/${eventId}`)
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({ error: 'not_found' })
+  })
+
+  it('returns chronological timeline entries for a valid event', async () => {
+    const entries = [
+      {
+        title: '初始事件标题',
+        id: 'node-1',
+        fact: '首批披露进展',
+        reported_at: '2026-12-01T08:00:00.000Z',
+        source: 'xinhua',
+        evidence_id: 'ev-1',
+        article_id: id,
+        article: '新华社首篇报道',
+        url: 'https://example.com/1',
+        quote: '首批披露进展'
+      }
+    ]
+    readNewsEvent.mockResolvedValueOnce(entries)
+    const response = await app.request(`/api/news/events/${eventId}`)
+    expect(response.status).toBe(200)
+    expect(readNewsEvent).toHaveBeenCalledWith(eventId)
+    expect(await response.json()).toEqual({
+      id: eventId,
+      title: '初始事件标题',
+      entries
+    })
   })
 })

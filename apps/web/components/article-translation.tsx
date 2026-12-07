@@ -38,6 +38,7 @@ interface ArticleTranslationProps {
   sourceLabel: ReactNode
   metadata: ReactNode
   summaryControl?: ReactNode
+  eventTimeline?: ReactNode
   video?: ReactNode
 }
 
@@ -70,6 +71,7 @@ export function ArticleTranslation({
   sourceLabel,
   metadata,
   summaryControl,
+  eventTimeline,
   video
 }: ArticleTranslationProps) {
   const t = useTranslations('article')
@@ -241,6 +243,7 @@ export function ArticleTranslation({
       </header>
       {video && <div className="max-w-[46rem]">{video}</div>}
       {summaryControl && <div className="max-w-[46rem]">{summaryControl}</div>}
+      {eventTimeline && <div className="max-w-[46rem]">{eventTimeline}</div>}
       {(!video || hasBody || summary) && (
         <ArticleReadingTools
           articleId={articleId}

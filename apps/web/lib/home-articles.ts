@@ -17,6 +17,7 @@ import { getHotRanking } from './hot-ranking'
 import { createThumbnailProxyUrl } from './image-proxy'
 import { getCachedList } from './list-cache'
 import { articleListScope } from './list-cache-scopes'
+import { type HomeArticleNewsEvent, readNewsEventsByArticleIds } from './news-event-repository'
 import type { OutboundReturnPath } from './outbound-link'
 
 export type { ArticleFilter } from './article-filter'
@@ -99,6 +100,38 @@ export async function getHomeArticles(
   return attachArticleThumbnails(page)
 }
 
+function isNewsEventPreviewNode(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const node = value as Record<string, unknown>
+  return (
+    typeof node.id === 'string' &&
+    typeof node.fact === 'string' &&
+    typeof node.reportedAt === 'string' &&
+    Number.isFinite(Date.parse(node.reportedAt)) &&
+    (node.articleId === null || typeof node.articleId === 'string') &&
+    typeof node.source === 'string' &&
+    typeof node.article === 'string' &&
+    typeof node.url === 'string'
+  )
+}
+
+function isHomeArticleNewsEvent(value: unknown): value is HomeArticleNewsEvent {
+  if (!value || typeof value !== 'object') return false
+  const event = value as Record<string, unknown>
+  return (
+    typeof event.id === 'string' &&
+    typeof event.title === 'string' &&
+    typeof event.nodeCount === 'number' &&
+    Number.isInteger(event.nodeCount) &&
+    event.nodeCount >= 2 &&
+    typeof event.sourceCount === 'number' &&
+    Number.isInteger(event.sourceCount) &&
+    event.sourceCount >= 2 &&
+    isNewsEventPreviewNode(event.earliest) &&
+    isNewsEventPreviewNode(event.latest)
+  )
+}
+
 function isHomeArticlePage(value: unknown): value is HomeArticlePage {
   if (!value || typeof value !== 'object') return false
   const page = value as HomeArticlePage
@@ -129,7 +162,8 @@ function isHomeArticlePage(value: unknown): value is HomeArticlePage {
       (item.publishedAt === null ||
         (typeof item.publishedAt === 'string' && Number.isFinite(Date.parse(item.publishedAt)))) &&
       Number.isInteger(item.position) &&
-      item.position > 0
+      item.position > 0 &&
+      (item.newsEvent === undefined || isHomeArticleNewsEvent(item.newsEvent))
     )
   })
 }
@@ -220,10 +254,17 @@ async function queryHomeArticles(
       ${after} order by published_at desc nulls last,id limit ${PAGE_SIZE + 1}`)
   const rows = (data ?? []).slice(0, PAGE_SIZE)
   const last = rows.at(-1)
+  const newsIds = rows
+    .filter((row) => sources.find(({ source }) => source.id === row.source)?.path === '/news')
+    .map((row) => row.id)
+  const newsEvents = newsIds.length
+    ? await readNewsEventsByArticleIds(newsIds).catch(() => new Map<string, HomeArticleNewsEvent>())
+    : new Map<string, HomeArticleNewsEvent>()
   return {
     items: rows.map((row, index) => {
       const platform = sources.find(({ source }) => source.id === row.source)
       if (!platform) throw new Error(`Unknown article source: ${row.source}`)
+      const newsEvent = newsEvents.get(row.id)
       return {
         articleId: row.id,
         sourceKey: row.source_key,
@@ -235,7 +276,8 @@ async function queryHomeArticles(
         publishedAt: row.published_at,
         position: index + 1,
         platform: platform.source,
-        section: platform.path
+        section: platform.path,
+        ...(newsEvent ? { newsEvent } : {})
       }
     }),
     nextCursor:

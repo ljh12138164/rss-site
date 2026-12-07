@@ -47,12 +47,18 @@ export function HomeArticleList({
   })
   const pages = data?.pages ?? []
   const seen = new Set<string>()
+  const seenEvents = new Set<string>()
   const items = pages
     .flatMap((page) => page.items)
     .filter((item) => {
       if (seen.has(item.articleId)) return false
       seen.add(item.articleId)
-      return !unreadOnly || !readIds.has(item.articleId)
+      if (unreadOnly && readIds.has(item.articleId)) return false
+      if (item.newsEvent) {
+        if (seenEvents.has(item.newsEvent.id)) return false
+        seenEvents.add(item.newsEvent.id)
+      }
+      return true
     })
   const nextCursor = pages.at(-1)?.nextCursor ?? null
   const archiveHref =
