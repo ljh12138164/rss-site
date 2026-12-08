@@ -46,7 +46,13 @@ const nextConfig: NextConfig = {
     staticGenerationMaxConcurrency: 1,
     staticGenerationRetryCount: 3
   },
-  serverExternalPackages: ['mtranserver'],
+  serverExternalPackages: [
+    'mtranserver',
+    '@opentelemetry/api',
+    '@opentelemetry/sdk-trace-base',
+    '@opentelemetry/resources',
+    '@opentelemetry/exporter-trace-otlp-proto'
+  ],
   transpilePackages: ['@rss-site/signals'],
   outputFileTracingRoot: path.join(process.cwd(), '../..'),
   async redirects() {
