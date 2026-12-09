@@ -60,6 +60,19 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       ).replaceAll('to rss_site_app;', 'to current_user;')
       await sql.unsafe(retentionMigration)
       await sql.unsafe(retentionMigration)
+      const loggedVectorsMigration = readFileSync(
+        new URL(
+          '../../../deploy/postgres/migrations/040-logged-news-event-vectors.sql',
+          import.meta.url
+        ),
+        'utf8'
+      )
+      await sql.unsafe(loggedVectorsMigration)
+      await sql.unsafe(loggedVectorsMigration)
+      const [{ relpersistence }] = await sql`
+        select relpersistence from pg_class
+        where oid = 'private.news_event_vectors'::regclass`
+      expect(relpersistence).toBe('p')
       const vector = Array<number>(1024).fill(0)
       vector[0] = 1
       let fail = true

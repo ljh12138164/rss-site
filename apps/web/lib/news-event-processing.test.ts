@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
@@ -63,6 +67,7 @@ describe('news-event batch budget and structured JSON requests', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
   })
 
   it('stops before starting another item once less than 25s remain and keeps full 60s per-item timeout', async () => {
@@ -212,5 +217,125 @@ describe('news-event batch budget and structured JSON requests', () => {
       max_tokens: 160,
       response_format: { type: 'json_object' }
     })
+  })
+
+  it('bulk-restores cached vector rows from disk without consuming LLM batch slots', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'rss-vector-repair-'))
+    vi.stubEnv('NEWS_EVENT_CACHE_DIR', dir)
+    try {
+      const missingRows = [
+        {
+          id: '110e8400-e29b-41d4-a716-446655440001',
+          version: '1',
+          title: 'Cached item one',
+          excerpt: 'Excerpt one',
+          reported_at: '2026-12-08T00:00:00Z'
+        },
+        {
+          id: '110e8400-e29b-41d4-a716-446655440002',
+          version: '2',
+          title: 'Cached item two',
+          excerpt: 'Excerpt two',
+          reported_at: '2026-12-08T01:00:00Z'
+        },
+        {
+          id: '110e8400-e29b-41d4-a716-446655440003',
+          version: '1',
+          title: 'Uncached item three',
+          excerpt: 'Excerpt three',
+          reported_at: '2026-12-08T02:00:00Z'
+        }
+      ]
+      for (const row of missingRows.slice(0, 2)) {
+        const key = createHash('sha256')
+          .update(JSON.stringify(['openpick-embed:v1', row.title, row.excerpt]))
+          .digest('hex')
+        await writeFile(join(dir, key), Buffer.alloc(4096))
+      }
+
+      const fetchSpy = vi.fn(async () =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  overview: '概述',
+                  keyPoints: ['要点一', '要点二', '要点三']
+                })
+              }
+            }
+          ]
+        })
+      )
+      vi.stubGlobal('fetch', fetchSpy)
+
+      const insertedPayloads: Array<
+        Array<{ input_id: string; version: string; cache_key: string }>
+      > = []
+      let summaryDone = false
+      const run = async (strings: TemplateStringsArray, values: unknown[]) => {
+        const query = strings.join(' ').replace(/\s+/g, ' ').trim()
+        if (
+          query.includes('update private.news_event_worker_lease') &&
+          query.includes('returning owner')
+        ) {
+          return [{ owner: 'worker-1' }]
+        }
+        if (query.includes('from private.news_event_inputs where status=')) return []
+        if (query.includes('from private.news_event_inputs i where i.status in')) {
+          return insertedPayloads.length === 0 ? missingRows : []
+        }
+        if (
+          query.includes('insert into private.news_event_vectors') &&
+          query.includes('jsonb_to_recordset')
+        ) {
+          const rows = JSON.parse(String(values[0])) as Array<{
+            input_id: string
+            version: string
+            cache_key: string
+          }>
+          insertedPayloads.push(rows)
+          return rows.map((row) => ({ input_id: row.input_id }))
+        }
+        if (
+          query.includes('from private.news_article_summaries s join public.signal_articles a') &&
+          !summaryDone
+        ) {
+          summaryDone = true
+          return [
+            {
+              id: 'article-summary-1',
+              revision: '1',
+              title: 'Summary after bulk repair',
+              url: 'https://example.com/summary',
+              summary: '新闻正文内容。'.repeat(60),
+              content_html: null
+            }
+          ]
+        }
+        if (query.includes('update private.news_article_summaries set finished=true')) {
+          return [{ article_id: 'article-summary-1' }]
+        }
+        return []
+      }
+      state.client = Object.assign(
+        (strings: TemplateStringsArray, ...values: unknown[]) => run(strings, values),
+        {
+          begin: async (
+            fn: (
+              tx: (strings: TemplateStringsArray, ...values: unknown[]) => Promise<unknown[]>
+            ) => Promise<unknown>
+          ) => fn((strings, ...values) => run(strings, values))
+        }
+      )
+
+      const result = await processNewsEventBatch()
+      expect(insertedPayloads).toHaveLength(1)
+      expect(insertedPayloads[0]).toHaveLength(2)
+      expect(result).toMatchObject({ repaired: 2, summarized: 1, retries: 0 })
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })
