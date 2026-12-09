@@ -183,21 +183,21 @@ export function ArticleReader({
             className="mb-6 flex max-w-[46rem] flex-wrap items-center gap-1.5 font-mono text-xs text-muted-foreground"
           >
             <HoverPrefetchLink
-              className="inline-flex min-h-9 items-center rounded-full px-2.5 transition-colors hover:bg-accent hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
               href="/"
             >
               <TranslatedText id="common.allStories" />
             </HoverPrefetchLink>
             <span aria-hidden="true">/</span>
             <HoverPrefetchLink
-              className="inline-flex min-h-9 items-center rounded-full px-2.5 transition-colors hover:bg-accent hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
               href={`/${section.id}`}
             >
               <TranslatedText id={`sections.${section.id}.title`} />
             </HoverPrefetchLink>
             <span aria-hidden="true">/</span>
             <HoverPrefetchLink
-              className="inline-flex min-h-9 items-center rounded-full px-2.5 transition-colors hover:bg-accent hover:text-primary"
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
               href={`/${section.id}/${source.id}`}
             >
               {source.shortName}
@@ -234,9 +234,9 @@ export function ArticleReader({
             sourceLabel={
               <div
                 data-motion="hero-stagger"
-                className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-xs font-semibold text-primary shadow-xs"
+                className="mb-4 inline-flex items-center gap-2 font-mono text-xs font-semibold text-primary"
               >
-                <SourceIcon source={source} className="size-3.5" />
+                <SourceIcon source={source} className="size-4" />
                 <span>{source.name}</span>
               </div>
             }
@@ -256,7 +256,7 @@ export function ArticleReader({
                   target="_blank"
                   rel="noreferrer noopener external"
                   data-outbound
-                  className="group inline-flex min-h-10 items-center gap-1 rounded-full px-2.5 transition-colors hover:bg-accent hover:text-primary"
+                  className="group inline-flex min-h-10 items-center gap-1 rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
                 >
                   <TranslatedText
                     id={isBilibili ? 'article.bilibiliWatch' : 'article.viewOriginal'}
@@ -298,7 +298,7 @@ export function ArticleReader({
                 target="_blank"
                 rel="noreferrer noopener external"
                 data-outbound
-                className="group inline-flex min-h-10 items-center gap-2 rounded-full border border-border bg-card px-4 text-xs font-medium text-primary transition-colors hover:border-primary/60 hover:bg-accent"
+                className="group inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-xs font-medium text-primary transition-colors hover:border-strong hover:bg-accent"
               >
                 <TranslatedText
                   id={isBilibili ? 'article.bilibiliWatch' : 'article.readOriginal'}
@@ -323,8 +323,7 @@ export function ArticleReader({
                 {related.map((item) => (
                   <li key={item.id}>
                     <HoverPrefetchLink
-                      data-spotlight
-                      className="editorial-surface editorial-surface-interactive spotlight-surface flex min-h-14 items-center rounded-xl p-3.5 text-sm font-medium leading-6 text-pretty text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                      className="flex min-h-14 items-center rounded-lg border border-border bg-card p-3.5 text-sm font-medium leading-6 text-pretty text-foreground transition-colors hover:border-strong hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
                       href={createArticlePath(item.source, item.title, item.id)}
                     >
                       <span className="line-clamp-2">{item.title}</span>

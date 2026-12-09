@@ -62,7 +62,7 @@ export function SectionLayout({
             <ol className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
               <li>
                 <HoverPrefetchLink
-                  className="inline-flex min-h-8 items-center rounded-full px-2 transition-colors hover:bg-accent hover:text-primary"
+                  className="inline-flex min-h-8 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
                   href="/"
                 >
                   {tCommon('allStories')}
@@ -71,7 +71,7 @@ export function SectionLayout({
               <li aria-hidden="true">/</li>
               <li>
                 <HoverPrefetchLink
-                  className="inline-flex min-h-8 items-center rounded-full px-2 transition-colors hover:bg-accent hover:text-primary"
+                  className="inline-flex min-h-8 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
                   href={basePath}
                 >
                   {tSections(`${sectionId}.shortTitle`)}
@@ -90,19 +90,15 @@ export function SectionLayout({
           className="mb-5 flex flex-wrap items-center justify-between gap-4"
         >
           <div className="min-w-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5">
               {line && (
                 <span
                   aria-hidden="true"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card shadow-xs"
-                >
-                  <span
-                    className="size-2.5 rounded-full"
-                    style={{ backgroundColor: line.cssVar }}
-                  />
-                </span>
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: line.cssVar }}
+                />
               )}
-              <h1 className="headline-display text-2xl text-foreground sm:text-[1.875rem]">
+              <h1 className="headline-display text-2xl text-foreground sm:text-[1.75rem]">
                 {sourceText?.title ?? tSections(`${sectionId}.pageTitle`)}
               </h1>
             </div>

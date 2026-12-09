@@ -56,7 +56,7 @@ export function HotList({
   return (
     <ol
       data-motion="reveal"
-      className="editorial-surface divide-y divide-border/70 overflow-hidden rounded-xl"
+      className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card"
     >
       {items.map((item) => {
         const sourceId = item.platform?.id ?? source
@@ -99,17 +99,9 @@ export function HotList({
 
           return (
             <li
-              className="group/row spotlight-surface relative px-4 py-4 transition-colors hover:bg-row-highlight focus-within:bg-row-highlight sm:px-6 sm:py-5"
-              data-spotlight
+              className="group/row px-4 py-4 transition-colors hover:bg-row-highlight focus-within:bg-row-highlight sm:px-6 sm:py-5"
               key={`event:${event.id}`}
             >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-85"
-                style={{
-                  background: 'linear-gradient(90deg, var(--line-news), transparent 72%)'
-                }}
-              />
               <article className="min-w-0">
                 <div
                   className={
@@ -170,12 +162,12 @@ export function HotList({
                       previewLabel={event.latest.fact}
                       width={160}
                       height={100}
-                      className="w-[88px] rounded-lg sm:w-[120px]"
+                      className="w-[88px] rounded-md sm:w-[120px]"
                     />
                   )}
                 </div>
 
-                <div className="mt-3 rounded-lg border border-border/80 bg-background/60 px-3.5 py-3 dark:bg-background/35">
+                <div className="mt-3 rounded-md border border-border/80 bg-background/60 px-3.5 py-3 dark:bg-background/35">
                   <div className="grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-2.5">
                     <div aria-hidden="true" className="relative flex justify-center">
                       <span
@@ -293,8 +285,7 @@ export function HotList({
 
         return (
           <li
-            className="group/row spotlight-surface px-4 py-4 transition-colors hover:bg-row-highlight focus-within:bg-row-highlight sm:px-6 sm:py-5"
-            data-spotlight
+            className="group/row px-4 py-4 transition-colors hover:bg-row-highlight focus-within:bg-row-highlight sm:px-6 sm:py-5"
             key={`${sourceId ?? ''}:${item.sourceKey}`}
           >
             <article className="min-w-0">
@@ -374,7 +365,7 @@ export function HotList({
                     previewLabel={item.title}
                     width={160}
                     height={100}
-                    className="w-[88px] rounded-lg sm:w-[120px]"
+                    className="w-[88px] rounded-md sm:w-[120px]"
                   />
                 )}
               </div>

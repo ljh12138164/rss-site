@@ -20,7 +20,7 @@ export function SiteShell({
         <TranslatedText id="common.skipToContent" />
       </a>
       <TransitSidebar />
-      <div className="masthead-ambient flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <SiteHeader />
         <main
           className={cn(

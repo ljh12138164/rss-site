@@ -44,7 +44,7 @@ interface ArticleTranslationProps {
 
 function StreamingSkeleton({ label }: { label: string }) {
   return (
-    <div aria-live="polite" className="editorial-surface mt-6 space-y-3 rounded-xl p-5">
+    <div aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-card p-5">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
         <span>{label}</span>
@@ -274,7 +274,7 @@ export function ArticleTranslation({
                           <ArticleHtmlBody
                             html={pair.translated}
                             lang="zh-CN"
-                            className="article-content mt-2.5 rounded-xl border border-primary/25 bg-primary/6 px-4 py-2.5 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary/45 group-hover:text-foreground"
+                            className="article-content mt-2.5 rounded-lg border border-primary/25 bg-primary/6 px-4 py-2.5 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary/45 group-hover:text-foreground"
                           />
                         )}
                       </div>
@@ -284,7 +284,7 @@ export function ArticleTranslation({
               ) : (
                 <div className="bilingual-summary space-y-4">
                   {summary && (
-                    <div className="editorial-surface rounded-xl p-5">
+                    <div className="rounded-lg border border-border bg-card p-5">
                       <p className="mb-2 font-mono text-xs font-semibold text-muted-foreground">
                         原文摘要
                       </p>
@@ -297,7 +297,7 @@ export function ArticleTranslation({
                     </div>
                   )}
                   {activeTranslation.summary ? (
-                    <div className="rounded-xl border border-primary/35 bg-primary/8 p-5">
+                    <div className="rounded-lg border border-primary/35 bg-primary/8 p-5">
                       <p className="mb-2 font-mono text-xs font-semibold text-primary">中文摘要</p>
                       <p
                         lang="zh-CN"

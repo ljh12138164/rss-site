@@ -26,13 +26,9 @@ it('renders EditorialMotion and ReadingProgressBar cleanly when matchMedia is ab
     root.render(
       <EditorialMotion mode="article">
         <ReadingProgressBar />
-        <div data-motion="hero-stagger" data-motion-test="lead">
-          Lead headline
-        </div>
+        <div data-motion="hero-stagger">Lead headline</div>
         <div data-motion="bento-grid">
-          <div data-motion="bento-item" data-spotlight>
-            Bento item
-          </div>
+          <div data-motion="bento-item">Channel cell</div>
         </div>
         <article id="article-body-root">Body content</article>
       </EditorialMotion>
@@ -41,7 +37,7 @@ it('renders EditorialMotion and ReadingProgressBar cleanly when matchMedia is ab
 
   expect(container.querySelector('[data-motion-mode="article"]')).not.toBeNull()
   expect(container.textContent).toContain('Lead headline')
-  expect(container.textContent).toContain('Bento item')
+  expect(container.textContent).toContain('Channel cell')
 
   vi.stubGlobal(
     'matchMedia',

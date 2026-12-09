@@ -20,10 +20,10 @@ export function SourceNavigation({
 }) {
   const itemClass = (selected: boolean) =>
     cn(
-      'relative flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-ring',
+      'relative flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
       selected
-        ? 'border-strong bg-accent font-semibold text-foreground shadow-xs'
-        : 'border-border bg-card/85 text-muted-foreground hover:-translate-y-px hover:border-strong hover:bg-card hover:text-foreground'
+        ? 'border-strong bg-accent font-semibold text-foreground'
+        : 'border-border bg-card text-muted-foreground hover:border-strong hover:text-foreground'
     )
 
   const activeBar = (

@@ -41,76 +41,14 @@ export function EditorialMotion({
     if (!root || typeof window === 'undefined' || prefersReducedMotion()) return
     const hasScrollTrigger = ensureScrollTrigger()
 
-    let activeSpotlight: HTMLElement | null = null
-    let spotlightFrame = 0
-    let pendingX = 0
-    let pendingY = 0
-
-    const flushSpotlight = () => {
-      spotlightFrame = 0
-      if (!activeSpotlight) return
-      const rect = activeSpotlight.getBoundingClientRect()
-      activeSpotlight.style.setProperty('--mx', `${pendingX - rect.left}px`)
-      activeSpotlight.style.setProperty('--my', `${pendingY - rect.top}px`)
-    }
-
-    const onPointerMove = (event: PointerEvent) => {
-      if (!(event.target instanceof Element)) return
-      const card = event.target.closest<HTMLElement>('[data-spotlight]')
-      if (!card) return
-      activeSpotlight = card
-      pendingX = event.clientX
-      pendingY = event.clientY
-      if (!spotlightFrame) spotlightFrame = window.requestAnimationFrame(flushSpotlight)
-    }
-
-    const finePointer = Boolean(window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches)
-    const tiltCleanup: Array<() => void> = []
-
-    if (finePointer) {
-      for (const card of root.querySelectorAll<HTMLElement>('[data-motion="tilt"]')) {
-        const handleTiltMove = (event: PointerEvent) => {
-          const rect = card.getBoundingClientRect()
-          if (!rect.width || !rect.height) return
-          const relX = (event.clientX - rect.left) / rect.width - 0.5
-          const relY = (event.clientY - rect.top) / rect.height - 0.5
-          gsap.to(card, {
-            rotateY: relX * 2.2,
-            rotateX: -relY * 2.2,
-            duration: 0.35,
-            ease: 'power2.out',
-            transformPerspective: 1000,
-            overwrite: 'auto'
-          })
-        }
-        const handleTiltLeave = () => {
-          gsap.to(card, {
-            rotateY: 0,
-            rotateX: 0,
-            duration: 0.45,
-            ease: 'power3.out',
-            clearProps: 'transform'
-          })
-        }
-        card.addEventListener('pointermove', handleTiltMove)
-        card.addEventListener('pointerleave', handleTiltLeave)
-        tiltCleanup.push(() => {
-          card.removeEventListener('pointermove', handleTiltMove)
-          card.removeEventListener('pointerleave', handleTiltLeave)
-        })
-      }
-    }
-
-    root.addEventListener('pointermove', onPointerMove, { passive: true })
-
     const ctx = gsap.context(() => {
       const heroItems = root.querySelectorAll<HTMLElement>('[data-motion="hero-stagger"]')
       if (heroItems.length) {
         gsap.from(heroItems, {
-          y: 12,
+          y: 8,
           opacity: 0,
-          duration: 0.52,
-          stagger: 0.05,
+          duration: 0.38,
+          stagger: 0.035,
           ease: 'power3.out',
           clearProps: 'transform,opacity'
         })
@@ -121,15 +59,15 @@ export function EditorialMotion({
           const items = group.querySelectorAll<HTMLElement>('[data-motion="bento-item"]')
           if (!items.length) continue
           gsap.from(items, {
-            y: 16,
+            y: 10,
             opacity: 0,
-            duration: 0.5,
-            stagger: 0.055,
+            duration: 0.4,
+            stagger: 0.04,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: group,
-              start: 'top 88%',
+              start: 'top 90%',
               once: true
             }
           })
@@ -137,14 +75,14 @@ export function EditorialMotion({
 
         for (const el of root.querySelectorAll<HTMLElement>('[data-motion="reveal"]')) {
           gsap.from(el, {
-            y: 16,
+            y: 10,
             opacity: 0,
-            duration: 0.55,
+            duration: 0.42,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: el,
-              start: 'top 90%',
+              start: 'top 92%',
               once: true
             }
           })
@@ -153,9 +91,6 @@ export function EditorialMotion({
     }, root)
 
     return () => {
-      if (spotlightFrame) window.cancelAnimationFrame(spotlightFrame)
-      root.removeEventListener('pointermove', onPointerMove)
-      for (const dispose of tiltCleanup) dispose()
       ctx.revert()
     }
   }, [])

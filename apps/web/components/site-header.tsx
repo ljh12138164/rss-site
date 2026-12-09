@@ -92,9 +92,9 @@ function RailContent({
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                        'relative flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors',
                         active
-                          ? 'bg-accent font-semibold text-foreground shadow-xs'
+                          ? 'bg-accent font-medium text-foreground'
                           : 'text-muted-foreground hover:bg-card/80 hover:text-foreground'
                       )}
                     >
@@ -103,17 +103,10 @@ function RailContent({
                         className={cn('size-4 shrink-0', active && 'text-primary')}
                       />
                       <span className="min-w-0 flex-1 truncate">{tNav(item.labelKey)}</span>
-                      {item.href === '/reading-list' && savedCount > 0 ? (
-                        <span className="rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-primary">
+                      {item.href === '/reading-list' && savedCount > 0 && (
+                        <span className="rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-primary">
                           {savedCount}
                         </span>
-                      ) : (
-                        active && (
-                          <span
-                            aria-hidden="true"
-                            className="size-1.5 shrink-0 rounded-full bg-primary"
-                          />
-                        )
                       )}
                     </HoverPrefetchLink>
                   </li>
@@ -137,9 +130,9 @@ function RailContent({
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                        'relative flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors',
                         active
-                          ? 'bg-accent font-semibold text-foreground shadow-xs'
+                          ? 'bg-accent font-medium text-foreground'
                           : 'text-muted-foreground hover:bg-card/80 hover:text-foreground'
                       )}
                     >
@@ -151,13 +144,6 @@ function RailContent({
                       <span className="min-w-0 flex-1 truncate">
                         {tSections(`${line.id}.shortTitle`)}
                       </span>
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: line.cssVar }}
-                        />
-                      )}
                       <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                         {line.sourceCount}
                       </span>
@@ -183,9 +169,9 @@ function RailContent({
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
-                        'relative flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
+                        'relative flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors',
                         active
-                          ? 'bg-accent font-semibold text-foreground shadow-xs'
+                          ? 'bg-accent font-medium text-foreground'
                           : 'text-muted-foreground hover:bg-card/80 hover:text-foreground'
                       )}
                     >
@@ -194,12 +180,6 @@ function RailContent({
                         className={cn('size-4 shrink-0', active && 'text-primary')}
                       />
                       <span className="min-w-0 flex-1 truncate">{tNav(item.labelKey)}</span>
-                      {active && (
-                        <span
-                          aria-hidden="true"
-                          className="size-1.5 shrink-0 rounded-full bg-primary"
-                        />
-                      )}
                     </HoverPrefetchLink>
                   </li>
                 )
@@ -313,7 +293,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-border bg-background/82 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto flex h-full w-full max-w-[1220px] items-center gap-3 px-4 sm:px-8">
           {/* Mobile menu trigger + compact brand */}
           <div className="flex min-w-0 items-center gap-2 lg:hidden">
@@ -321,7 +301,7 @@ export function SiteHeader() {
               variant="ghost"
               size="icon"
               aria-label={tNav('openChannelMenu')}
-              className="size-9 rounded-lg border border-border bg-card text-foreground"
+              className="size-9 rounded-md border border-border bg-card text-foreground"
               onPress={() => setDrawerOpen(true)}
             >
               <Menu className="size-4" aria-hidden="true" />
@@ -353,12 +333,12 @@ export function SiteHeader() {
               aria-label={
                 savedCount ? tNav('readLaterCount', { count: savedCount }) : tNav('readLater')
               }
-              className="hidden h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:text-primary sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary sm:inline-flex"
             >
               <Bookmark className="size-3.5 text-primary" aria-hidden="true" />
               <span>{tNav('readLater')}</span>
               {savedCount > 0 && (
-                <span className="rounded-md bg-primary/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-primary">
+                <span className="rounded-sm bg-primary/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-primary">
                   {savedCount}
                 </span>
               )}
@@ -377,7 +357,7 @@ export function SiteHeader() {
         isDismissable
         className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs lg:hidden"
       >
-        <Modal className="h-dvh w-72 max-w-[85vw] rounded-r-2xl border-r border-strong bg-rail text-foreground shadow-2xl">
+        <Modal className="h-dvh w-72 max-w-[85vw] border-r border-border bg-rail text-foreground shadow-xl">
           <Dialog className="flex h-full flex-col outline-none">
             {({ close }) => (
               <>

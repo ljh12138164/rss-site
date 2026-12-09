@@ -162,19 +162,12 @@ function SummaryPanel({
   return (
     <section
       aria-label={t('summaryTitle')}
-      data-spotlight
       data-motion="hero-stagger"
-      className="editorial-surface spotlight-surface relative mt-6 rounded-xl p-5 sm:p-6"
+      className="mt-6 rounded-lg border border-border bg-card p-5 sm:p-6"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-primary via-primary/40 to-transparent"
-      />
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2.5 text-balance font-mono text-sm font-semibold text-primary">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-lg bg-primary/15">
-            <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
-          </span>
+        <h2 className="flex min-w-0 items-center gap-2 text-balance font-mono text-sm font-semibold text-primary">
+          <Sparkles className="size-4 shrink-0" aria-hidden="true" />
           <span className="truncate">{t('summaryTitle')}</span>
         </h2>
         <ActionButton
@@ -194,7 +187,7 @@ function SummaryPanel({
           }
           aria-expanded={summary ? visible : undefined}
           aria-controls={summary ? contentId : undefined}
-          className="rounded-full border border-border/80 bg-background/70 px-3 text-xs text-primary hover:border-primary/50 hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md border border-border bg-background px-3 text-xs text-primary hover:border-strong hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
         >
           {pending
             ? t('summaryGenerating')
@@ -241,9 +234,9 @@ function SummaryPanel({
                 <li className="flex items-start gap-2.5 break-words text-pretty" key={point}>
                   <span
                     aria-hidden="true"
-                    className="mt-1 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/12 font-mono text-[11px] font-semibold tabular-nums text-primary"
+                    className="mt-1 shrink-0 font-mono text-xs font-semibold tabular-nums text-primary"
                   >
-                    {index + 1}
+                    0{index + 1}
                   </span>
                   <span className="min-w-0 flex-1">{point}</span>
                 </li>

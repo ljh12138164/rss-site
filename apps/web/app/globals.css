@@ -42,83 +42,73 @@
 }
 
 :root {
-  --radius: 0.75rem;
-  /* Light Porcelain Cobalt (丝光瓷白) */
-  --background: #f4f6fa;
-  --rail: #fafbfd;
-  --foreground: #0b1224;
+  --radius: 0.5rem;
+  /* Light Architectural Paper */
+  --background: #f7f7f8;
+  --rail: #fbfbfc;
+  --foreground: #111318;
   --card: #ffffff;
-  --card-foreground: #0b1224;
+  --card-foreground: #111318;
   --popover: #ffffff;
-  --popover-foreground: #0b1224;
-  --primary: #2563eb;
+  --popover-foreground: #111318;
+  --primary: #1d4ed8;
   --primary-foreground: #ffffff;
-  --secondary: #e7edf6;
-  --secondary-foreground: #0b1224;
-  --muted: #e9eef6;
-  --muted-foreground: #4c5a70;
-  --accent: #e8f0fe;
+  --secondary: #eff1f4;
+  --secondary-foreground: #111318;
+  --muted: #f1f2f5;
+  --muted-foreground: #5c6370;
+  --accent: #eef2ff;
   --accent-foreground: #1e3a8a;
   --destructive: #dc2626;
-  --border: rgb(15 23 42 / 10%);
-  --input: rgb(15 23 42 / 24%);
-  --ring: #2563eb;
-  --strong: rgb(15 23 42 / 22%);
-  --row-highlight: rgb(37 99 235 / 4.5%);
-  --skeleton: #e2e8f2;
-  --skeleton-highlight: rgb(255 255 255 / 82%);
-  --search-highlight: #2563eb;
+  --border: #e5e7eb;
+  --input: #cbd5e1;
+  --ring: #1d4ed8;
+  --strong: #cbd5e1;
+  --row-highlight: #f8f9fb;
+  --skeleton: #e6e8ec;
+  --skeleton-highlight: rgb(255 255 255 / 75%);
+  --search-highlight: #1d4ed8;
   --search-highlight-foreground: #ffffff;
-  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 90%);
-  --surface-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 10px 26px -16px rgb(15 23 42 / 12%);
-  --surface-shadow-hover: 0 4px 12px rgb(15 23 42 / 6%), 0 16px 32px -16px rgb(37 99 235 / 16%);
-  --spotlight-color: rgb(37 99 235 / 7%);
-  --masthead-wash: rgb(37 99 235 / 8%);
-  /* 6 Transit Lines (light contrast tuned) */
+  /* 6 Transit Lines (refined editorial saturation) */
   --line-ai: #059669;
-  --line-tech: #2563eb;
-  --line-news: #d97706;
-  --line-social: #db2777;
-  --line-finance: #7c3aed;
-  --line-games: #e11d48;
+  --line-tech: #1d4ed8;
+  --line-news: #b45309;
+  --line-social: #be185d;
+  --line-finance: #6d28d9;
+  --line-games: #be123c;
 }
 
 .dark {
-  /* Midnight Obsidian Emerald (曜石夜翠) */
-  --background: #070b14;
-  --rail: #090e1a;
-  --foreground: #f4f7fc;
-  --card: #0f1729;
-  --card-foreground: #f4f7fc;
-  --popover: #131d33;
-  --popover-foreground: #f4f7fc;
-  --primary: #22d3a6;
-  --primary-foreground: #031c16;
-  --secondary: #16223b;
-  --secondary-foreground: #f4f7fc;
-  --muted: #141f36;
-  --muted-foreground: #94a3b8;
-  --accent: #15223d;
-  --accent-foreground: #f1f5f9;
+  /* Dark Architectural Charcoal */
+  --background: #0b0c0f;
+  --rail: #0f1115;
+  --foreground: #f2f4f7;
+  --card: #13161c;
+  --card-foreground: #f2f4f7;
+  --popover: #181c24;
+  --popover-foreground: #f2f4f7;
+  --primary: #34d399;
+  --primary-foreground: #052017;
+  --secondary: #1b2029;
+  --secondary-foreground: #f2f4f7;
+  --muted: #181c24;
+  --muted-foreground: #949ba8;
+  --accent: #1c222d;
+  --accent-foreground: #f2f4f7;
   --destructive: #f87171;
-  --border: rgb(148 163 184 / 14%);
-  --input: rgb(148 163 184 / 24%);
-  --ring: #22d3a6;
-  --strong: rgb(148 163 184 / 28%);
-  --row-highlight: rgb(22 34 61 / 72%);
-  --skeleton: #15213a;
-  --skeleton-highlight: rgb(248 250 252 / 8%);
-  --search-highlight: #22d3a6;
-  --search-highlight-foreground: #031c16;
-  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
-  --surface-shadow: 0 1px 2px rgb(0 0 0 / 28%), 0 12px 30px -18px rgb(0 0 0 / 60%);
-  --surface-shadow-hover: 0 8px 24px -10px rgb(0 0 0 / 70%), 0 0 0 1px rgb(34 211 166 / 18%);
-  --spotlight-color: rgb(34 211 166 / 9%);
-  --masthead-wash: rgb(34 211 166 / 10%);
-  /* 6 Transit Lines (midnight obsidian luminance) */
-  --line-ai: #22d3a6;
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 18%);
+  --ring: #34d399;
+  --strong: rgb(255 255 255 / 18%);
+  --row-highlight: rgb(255 255 255 / 3.5%);
+  --skeleton: #1a1e27;
+  --skeleton-highlight: rgb(255 255 255 / 6%);
+  --search-highlight: #34d399;
+  --search-highlight-foreground: #052017;
+  /* 6 Transit Lines (dark luminance tuned) */
+  --line-ai: #34d399;
   --line-tech: #60a5fa;
-  --line-news: #f59e0b;
+  --line-news: #fbbf24;
   --line-social: #f472b6;
   --line-finance: #a78bfa;
   --line-games: #fb7185;
@@ -180,10 +170,6 @@
   .live-signal-dot {
     animation: none;
   }
-
-  .spotlight-surface::before {
-    display: none;
-  }
 }
 
 @layer base {
@@ -237,46 +223,10 @@
     text-wrap: balance;
   }
 
-  /* Tactile layered editorial card surface */
+  /* Clean hairline editorial surface */
   .editorial-surface {
     background: var(--card);
     border: 1px solid var(--border);
-    box-shadow: var(--surface-highlight), var(--surface-shadow);
-    transition:
-      border-color 180ms ease,
-      box-shadow 220ms ease,
-      background-color 180ms ease;
-  }
-  .editorial-surface-interactive:hover {
-    border-color: var(--strong);
-    box-shadow: var(--surface-highlight), var(--surface-shadow-hover);
-  }
-
-  /* Pointer-tracked soft radial spotlight overlay */
-  .spotlight-surface {
-    position: relative;
-    overflow: hidden;
-  }
-  .spotlight-surface::before {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    content: "";
-    opacity: 0;
-    background: radial-gradient(
-      420px circle at var(--mx, 50%) var(--my, 50%),
-      var(--spotlight-color),
-      transparent 65%
-    );
-    transition: opacity 240ms ease;
-  }
-  .spotlight-surface:hover::before {
-    opacity: 1;
-  }
-
-  /* Subtle masthead top wash */
-  .masthead-ambient {
-    background-image: radial-gradient(68% 120% at 18% 0%, var(--masthead-wash) 0%, transparent 72%);
   }
 
   /* Architectural hairline divider */
@@ -394,11 +344,10 @@
 }
 .article-content blockquote {
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   padding: 0.85em 1.2em;
   color: var(--muted-foreground);
   background: var(--card);
-  box-shadow: var(--surface-highlight);
 }
 .article-content a {
   color: var(--primary);
@@ -411,9 +360,8 @@
   overflow-x: auto;
   padding: 1.15em;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 0.5rem;
   background: var(--card);
-  box-shadow: var(--surface-highlight);
   line-height: 1.65;
   white-space: pre;
 }

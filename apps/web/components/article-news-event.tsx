@@ -37,16 +37,8 @@ function EventProgressCard({
   return (
     <section
       aria-labelledby={`article-event-${eventId}`}
-      data-spotlight
-      className="editorial-surface spotlight-surface relative mt-6 overflow-hidden rounded-xl"
+      className="mt-6 overflow-hidden rounded-lg border border-border bg-card"
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-85"
-        style={{
-          background: 'linear-gradient(90deg, var(--line-news), transparent 72%)'
-        }}
-      />
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs tabular-nums text-muted-foreground">
@@ -76,7 +68,7 @@ function EventProgressCard({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border bg-background/70 px-3 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-accent hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <span>查看全部 {steps.length} 条进展</span>
           <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -146,7 +138,7 @@ function EventProgressCard({
                 <div
                   className={
                     isCurrent
-                      ? `min-w-0 ${hasNextAnchor ? 'mb-3 ' : ''}rounded-lg border border-primary/40 bg-primary/6 px-3.5 py-2.5`
+                      ? `min-w-0 ${hasNextAnchor ? 'mb-3 ' : ''}rounded-md border border-primary/40 bg-primary/6 px-3 py-2`
                       : `min-w-0 ${hasNextAnchor ? 'pb-3' : ''}`
                   }
                 >
