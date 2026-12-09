@@ -24,6 +24,9 @@ type WorkOutcome = 'completed' | 'advanced' | 'repaired' | 'summarized' | 'retri
 const NEWS_EVENT_WINDOW_DAYS = RETENTION_DAYS
 const MAX_NEWS_FAILURES = 8
 const NEWS_WORKER_LEASE_MINUTES = 2
+const BATCH_ENTRY_BUDGET_MS = 90_000
+const BATCH_MIN_REMAINING_MS = 25_000
+const ITEM_TIMEOUT_MS = 60_000
 const vectors = new Map<string, VectorEntry>()
 let lastSequence = '0'
 
@@ -304,16 +307,21 @@ export async function processNewsEventBatch() {
   if (!lease) return totals
 
   try {
-    const deadline = Date.now() + 90_000
+    const deadline = Date.now() + BATCH_ENTRY_BUDGET_MS
     Object.assign(totals, await replayStoredSuggestions())
-    for (let count = 0; count < 8 && Date.now() < deadline - 1000; count++) {
+    for (
+      let count = 0;
+      count < 8 && (count === 0 || Date.now() < deadline - BATCH_MIN_REMAINING_MS);
+      count++
+    ) {
       const [renewed] = await sql<{ owner: string }[]>`
         update private.news_event_worker_lease
         set lease_until=now()+${NEWS_WORKER_LEASE_MINUTES} * interval '1 minute'
         where singleton and owner=${owner} and lease_until>now()
         returning owner`
       if (!renewed) break
-      const signal = AbortSignal.timeout(Math.min(deadline - Date.now(), 45_000))
+      // Give every started item a full per-item timeout instead of clipping it to the remaining batch budget.
+      const signal = AbortSignal.timeout(ITEM_TIMEOUT_MS)
       let runSummary = summaryNext
       summaryNext = !runSummary
       let outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
