@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-09 新抓取新闻自动生成中英双语摘要
+
+- 分支 `feat/bilingual-news-auto-summaries`，目标 `master`（基于 `origin/master` `57b7ab1`），见 [开发记录](docs/development/bilingual-news-auto-summaries.md)。复用 `private.news_article_summaries` 现有 `jsonb` 与触发器（不回填历史存量），并将 Mac 新闻模型名切换为 `MiniCPM5-15B-A2.5B`，单次 `json_schema` 调用同时生成 `zh-CN` 与 `en` 摘要（`max_tokens: 800`）；`GET /api/news/summary/:id` 支持 `?locale=`，向后兼容历史单语中文数据，英文界面浏览新新闻自动读取预生成英文摘要并保留旧文章按需生成回退。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`431` passed / `25` skipped）及 Web 生产构建均已通过，待更新 PR #161。
+
 ## 2026-12-09 将新闻向量索引表转为 LOGGED 并批量恢复磁盘缓存
 
 - 分支 `fix/logged-vectors-and-bulk-repair`，目标 `master`（基于 `391e4b4`），见 [开发记录](docs/development/logged-vectors-and-bulk-repair.md)。新增迁移 `040-logged-news-event-vectors.sql` 将 `private.news_event_vectors` 转为 `LOGGED` 防止崩溃恢复清空；在 `processNewsEventBatch()` 中新增 `repairCachedVectors()`，在进入 8 槽模型处理循环前以 500 条/批从本地磁盘缓存批量写回缺失索引。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`425` passed / `25` skipped）、Web 构建及 `render-cron-sql.mjs` 均已通过，待提交并开 PR。

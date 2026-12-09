@@ -21,7 +21,7 @@ describe('phoenix-trace', () => {
     const result = await traceLlmCall(
       {
         name: 'noop.test',
-        model: 'qwen3.5-9b',
+        model: 'MiniCPM5-15B-A2.5B',
         feature: 'unit-test',
         input: 'hello'
       },
@@ -70,7 +70,7 @@ describe('phoenix-trace', () => {
       const out = await traceLlmCall(
         {
           name: 'news.summarize',
-          model: 'qwen3.5-9b',
+          model: 'MiniCPM5-15B-A2.5B',
           provider: 'openai',
           feature: 'news-summary',
           target: 'mac-local',
@@ -93,7 +93,7 @@ describe('phoenix-trace', () => {
       expect(received[0]?.contentType).toContain('application/x-protobuf')
       const bodyText = received[0]?.body.toString('utf8') ?? ''
       expect(bodyText).toContain('rss-site')
-      expect(bodyText).toContain('qwen3.5-9b')
+      expect(bodyText).toContain('MiniCPM5-15B-A2.5B')
     } finally {
       await resetPhoenixTracerForTest()
       await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -108,7 +108,7 @@ describe('phoenix-trace', () => {
       traceLlmCall(
         {
           name: 'news.fail',
-          model: 'qwen3.5-9b',
+          model: 'MiniCPM5-15B-A2.5B',
           feature: 'news-summary',
           input: 'boom'
         },

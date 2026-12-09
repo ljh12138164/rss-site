@@ -129,6 +129,75 @@ it('shows the worker summary on opening a news article without requesting genera
   )
 })
 
+it('shows the pre-generated English worker summary in English locale without requesting generation', async () => {
+  const language = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+  const english = {
+    overview: 'Pre-generated English overview',
+    keyPoints: ['First point', 'Second point', 'Third point'],
+    basis: 'content'
+  }
+  const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+    Response.json({ summary: english })
+  )
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    await act(async () =>
+      root.render(
+        <SiteLanguageProvider>
+          <ArticleSummary automatic articleId="one" cacheKey="one:v1" />
+        </SiteLanguageProvider>
+      )
+    )
+    expect(container.textContent).toContain(english.overview)
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      '/api/news/summary/one?locale=en',
+      expect.objectContaining({ method: 'GET', priority: 'low' })
+    )
+  } finally {
+    language.mockRestore()
+  }
+})
+
+it('falls back to on-demand English generation for legacy articles without an English worker summary', async () => {
+  const language = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US'])
+  const english = {
+    overview: 'On-demand English overview',
+    keyPoints: ['First', 'Second', 'Third'],
+    basis: 'content'
+  }
+  const fetcher = vi.fn(async (url: unknown, _init?: RequestInit) => {
+    if (String(url).startsWith('/api/news/summary/')) return Response.json({ summary: null })
+    return new Response(`${JSON.stringify({ type: 'done', summary: english })}\n`, {
+      headers: { 'content-type': 'application/x-ndjson' }
+    })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    await act(async () =>
+      root.render(
+        <SiteLanguageProvider>
+          <ArticleSummary automatic articleId="one" cacheKey="one:v1" />
+        </SiteLanguageProvider>
+      )
+    )
+    expect(container.textContent).not.toContain(english.overview)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0]?.[0]).toBe('/api/news/summary/one?locale=en')
+
+    await act(async () => container.querySelector('button')?.click())
+    expect(fetcher).toHaveBeenCalledTimes(2)
+    expect(fetcher.mock.calls[1]?.[0]).toBe('/api/articles/summarize')
+    expect(JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))).toEqual({
+      id: 'one',
+      locale: 'en'
+    })
+    expect(container.textContent).toContain(english.overview)
+    expect(cache.write).toHaveBeenCalledExactlyOnceWith('en:one:v1', english)
+  } finally {
+    language.mockRestore()
+  }
+})
+
 it('switches displayed summaries and IndexedDB keys when the browser language changes', async () => {
   const language = vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['zh-CN'])
   const english = {
