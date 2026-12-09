@@ -40,9 +40,16 @@ import {
 import { listNewsEvents, readNewsEvent, readNewsEventTimelines } from './news-event-repository'
 import { readNewsSummary } from './news-summary-cache'
 import { getNewsArticle } from './signal-article'
-import { isSiteLocale } from './site-locale'
+import { DEFAULT_LOCALE, isSiteLocale, type SiteLocale } from './site-locale'
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const newsSummaryQuery = validator('query', (value, c): { locale?: SiteLocale } | Response => {
+  const locale = typeof value.locale === 'string' ? value.locale : undefined
+  if (locale === undefined) return {}
+  if (!isSiteLocale(locale)) return c.json({ error: 'invalid_locale' }, 400)
+  return { locale }
+})
 
 const summaryInput = validator('json', (value, c) => {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -158,11 +165,12 @@ export const app = new Hono()
       return c.json({ error: '总结服务暂不可用，请检查 ai-base 配置或稍后重试' }, 503)
     }
   })
-  .get('/news/summary/:id', async (c) => {
+  .get('/news/summary/:id', newsSummaryQuery, async (c) => {
     c.header('Cache-Control', 'no-store')
     const id = c.req.param('id')
     if (!uuidPattern.test(id)) return c.json({ error: 'invalid_article' }, 400)
-    return c.json({ summary: await readNewsSummary(id) })
+    const { locale = DEFAULT_LOCALE } = c.req.valid('query')
+    return c.json({ summary: await readNewsSummary(id, locale) })
   })
   .post('/articles/summarize', summaryInput, async (c) => {
     c.header('Cache-Control', 'no-store')

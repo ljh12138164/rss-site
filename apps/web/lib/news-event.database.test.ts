@@ -182,7 +182,13 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         await sql`select article_id from private.news_article_summaries where not finished`
       ).toHaveLength(2)
 
-      const summary = { overview: '机构发布新政策', keyPoints: ['要点一', '要点二', '要点三'] }
+      const summary = {
+        zh: { overview: '机构发布新政策', keyPoints: ['要点一', '要点二', '要点三'] },
+        en: {
+          overview: 'Officials announced a new policy.',
+          keyPoints: ['Point one', 'Point two', 'Point three']
+        }
+      }
       const calls: string[] = []
       const entered = Promise.withResolvers<void>()
       const release = Promise.withResolvers<void>()
@@ -245,9 +251,35 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       const [oldVersion] = await sql`select revision from private.news_article_summaries
         where article_id=${newArticle.id}`
       const key = `rss-site:news-summary:${newArticle.id}:${oldVersion.revision}`
+      const enKey = `rss-site:news-summary:en:${newArticle.id}:${oldVersion.revision}`
       try {
-        expect(await readNewsSummary(newArticle.id)).toEqual({ ...summary, basis: 'content' })
-        if (redis) expect(await redis.ttl(key)).toBeGreaterThanOrEqual(604799)
+        expect(await readNewsSummary(newArticle.id)).toEqual({ ...summary.zh, basis: 'content' })
+        expect(await readNewsSummary(newArticle.id, 'en')).toEqual({
+          ...summary.en,
+          basis: 'content'
+        })
+        if (redis) {
+          expect(await redis.ttl(key)).toBeGreaterThanOrEqual(604799)
+          expect(await redis.ttl(enKey)).toBeGreaterThanOrEqual(604799)
+        }
+
+        const legacy = {
+          overview: '旧版单语摘要',
+          keyPoints: ['旧一', '旧二', '旧三'],
+          basis: 'content'
+        }
+        const [{ revision: legacyRevision }] = await sql`
+          update private.news_article_summaries
+          set revision=gen_random_uuid(), result=${JSON.stringify(legacy)}::text::jsonb
+          where article_id=${newArticle.id}
+          returning revision`
+        const legacyKey = `rss-site:news-summary:${newArticle.id}:${legacyRevision}`
+        try {
+          expect(await readNewsSummary(newArticle.id, 'zh-CN')).toEqual(legacy)
+          expect(await readNewsSummary(newArticle.id, 'en')).toBeNull()
+        } finally {
+          if (redis) await redis.del(legacyKey)
+        }
 
         await sql`update signal_articles set content_html=${`${content}<p>Correction.</p>`} where id=${newArticle.id}`
         expect(await readNewsSummary(newArticle.id)).toBeNull()
@@ -287,7 +319,7 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         ])
       } finally {
         if (redis) {
-          await redis.del(key)
+          await redis.del(key, enKey)
           await redis.quit()
         }
       }

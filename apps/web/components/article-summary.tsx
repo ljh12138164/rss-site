@@ -79,11 +79,10 @@ function SummaryPanel({
   useEffect(() => {
     const controller = new AbortController()
     restoration.current = readLocalSummary(cacheKey).then(async (cached) => {
-      if (cached || !automatic || locale !== DEFAULT_LOCALE || controller.signal.aborted)
-        return cached
+      if (cached || !automatic || controller.signal.aborted) return cached
       try {
         const response = await api.api.news.summary[':id'].$get(
-          { param: { id: articleId } },
+          { param: { id: articleId }, query: locale === DEFAULT_LOCALE ? {} : { locale } },
           {
             init: {
               priority: 'low',
