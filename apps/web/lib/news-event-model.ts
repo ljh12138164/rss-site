@@ -123,8 +123,29 @@ export async function summarizeNews(
         {
           model: 'qwen3.5-9b',
           temperature: 0,
-          max_tokens: 320,
+          max_tokens: 420,
           chat_template_kwargs: { enable_thinking: false },
+          response_format: {
+            type: 'json_schema',
+            json_schema: {
+              name: 'news_summary',
+              strict: true,
+              schema: {
+                type: 'object',
+                additionalProperties: false,
+                properties: {
+                  overview: { type: 'string' },
+                  keyPoints: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    minItems: 3,
+                    maxItems: 5
+                  }
+                },
+                required: ['overview', 'keyPoints']
+              }
+            }
+          },
           messages: [
             {
               role: 'system',
@@ -184,6 +205,7 @@ export async function decideNews(
           temperature: 0,
           max_tokens: 160,
           chat_template_kwargs: { enable_thinking: false },
+          response_format: { type: 'json_object' },
           messages: [
             {
               role: 'system',

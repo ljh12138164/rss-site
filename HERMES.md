@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-09 修复新闻事件批处理尾部超时与摘要 JSON 格式错误
+
+- 分支 `fix/news-event-timeouts`，目标 `master`（基于 `38d624e`），见 [开发记录](docs/development/news-event-timeouts.md)。排查 Mac 上 Arize Phoenix 与 `bifrost` 日志确认：继续保留 `qwen3.5-9b` 模型，修复 `processNewsEventBatch()` 在 90 秒批次末尾剩余 `<25s` 时仍强行领取任务并截断超时的缺陷（单条改为固定 `60s` 超时），同时为 `summarizeNews` / `decideNews` 补充 `response_format` JSON 约束与 `max_tokens: 420`。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`424` passed / `25` skipped，含 `news-event-processing.test.ts` `3/3`）及 Web 生产构建均已通过，待提交并开 PR。
+
 ## 2026-12-07 统一 120 天清理周期、修复清理缺陷与服务器减负
 
 - 分支 `feat/unify-retention-and-server-relief`，目标 `master`（基于 `6015c90`），见 [PR #157](https://github.com/ljh12138164/rss-site/pull/157)。全站统一 120 天清理窗口（`retention` 调至每 2 小时 `30 1-23/2 * * *`），批量清理通过 `app.retention_cleanup = 'on'` 跳过逐篇 `publication_outbox` 风暴与非索引墓碑并合并刷新列表/Sitemap；修复 `ai_events.auto_article_id` 外键遗漏、失活 `hot_items` / `skill_details` / `content_tombstones`（180 天）与死信 `publication_outbox` 清理；新闻事件处理改用 `private.news_event_worker_lease` 租约锁（移除 90 秒长事务）与 120 天向量滑窗 + `failures < 8` 熔断，`drainPublicationOutbox()` 改在事务外执行 HTTP 推送，并将 `IMGPROXY_CONCURRENCY` 调为 `2`。见[开发记录](docs/development/unify-retention-and-server-relief.md)。
