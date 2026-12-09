@@ -49,10 +49,13 @@ async function readVector(key: string) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
 }
-async function cachedEmbedding(row: NewsInput, signal: AbortSignal) {
-  const key = createHash('sha256')
+function vectorCacheKey(row: Pick<NewsInput, 'title' | 'excerpt'>) {
+  return createHash('sha256')
     .update(JSON.stringify(['openpick-embed:v1', row.title, row.excerpt]))
     .digest('hex')
+}
+async function cachedEmbedding(row: NewsInput, signal: AbortSignal) {
+  const key = vectorCacheKey(row)
   const cached = await readVector(key)
   if (cached) return { key, unit: cached }
   const unit = await embedNews(row, signal)
@@ -168,6 +171,44 @@ async function candidatesFor(input: Job, unit: Float32Array) {
     }
   }
   return candidates
+}
+
+async function repairCachedVectors(deadline: number) {
+  const sql = getBusinessDatabase().client
+  let repaired = 0
+  let cursor: { reported_at: string | Date; id: string } | null = null
+  while (Date.now() < deadline - BATCH_MIN_REMAINING_MS) {
+    const rows: Pick<NewsInput, 'id' | 'version' | 'title' | 'excerpt' | 'reported_at'>[] =
+      await sql<Pick<NewsInput, 'id' | 'version' | 'title' | 'excerpt' | 'reported_at'>[]>`
+      select i.id,i.version::text,i.title,i.excerpt,i.reported_at
+      from private.news_event_inputs i
+      where i.status in ('single','review','approved','dismissed')
+        and i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+        and not exists(select from private.news_event_vectors v where v.input_id=i.id and v.version=i.version)
+        ${cursor ? sql`and (i.reported_at,i.id)>(${cursor.reported_at},${cursor.id}::uuid)` : sql``}
+      order by i.reported_at,i.id limit 500`
+    if (!rows.length) break
+    const restored: { input_id: string; version: string; cache_key: string }[] = []
+    for (const row of rows) {
+      const key = vectorCacheKey(row)
+      if (await readVector(key))
+        restored.push({ input_id: row.id, version: row.version, cache_key: key })
+    }
+    if (!restored.length) break
+    const saved = await sql<{ input_id: string }[]>`
+      insert into private.news_event_vectors(input_id,version,cache_key)
+      select r.input_id,r.version,r.cache_key
+      from jsonb_to_recordset(${JSON.stringify(restored)}::text::jsonb)
+        as r(input_id uuid,version bigint,cache_key text)
+      join private.news_event_inputs i on i.id=r.input_id and i.version=r.version
+      on conflict(input_id) do update set cache_key=excluded.cache_key,version=excluded.version,seq=default
+      where news_event_vectors.version<>excluded.version
+      returning input_id`
+    repaired += saved.length
+    if (rows.length < 500) break
+    cursor = rows[rows.length - 1]
+  }
+  return repaired
 }
 
 async function repairVector(signal: AbortSignal) {
@@ -309,6 +350,7 @@ export async function processNewsEventBatch() {
   try {
     const deadline = Date.now() + BATCH_ENTRY_BUDGET_MS
     Object.assign(totals, await replayStoredSuggestions())
+    totals.repaired += await repairCachedVectors(deadline)
     for (
       let count = 0;
       count < 8 && (count === 0 || Date.now() < deadline - BATCH_MIN_REMAINING_MS);

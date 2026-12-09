@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-09 将新闻向量索引表转为 LOGGED 并批量恢复磁盘缓存
+
+- 分支 `fix/logged-vectors-and-bulk-repair`，目标 `master`（基于 `391e4b4`），见 [开发记录](docs/development/logged-vectors-and-bulk-repair.md)。新增迁移 `040-logged-news-event-vectors.sql` 将 `private.news_event_vectors` 转为 `LOGGED` 防止崩溃恢复清空；在 `processNewsEventBatch()` 中新增 `repairCachedVectors()`，在进入 8 槽模型处理循环前以 500 条/批从本地磁盘缓存批量写回缺失索引。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`425` passed / `25` skipped）、Web 构建及 `render-cron-sql.mjs` 均已通过，待提交并开 PR。
+
 ## 2026-12-09 修复新闻事件批处理尾部超时与摘要 JSON 格式错误
 
 - 分支 `fix/news-event-timeouts`，目标 `master`（基于 `38d624e`），见 [开发记录](docs/development/news-event-timeouts.md)。排查 Mac 上 Arize Phoenix 与 `bifrost` 日志确认：继续保留 `qwen3.5-9b` 模型，修复 `processNewsEventBatch()` 在 90 秒批次末尾剩余 `<25s` 时仍强行领取任务并截断超时的缺陷（单条改为固定 `60s` 超时），同时为 `summarizeNews` / `decideNews` 补充 `response_format` JSON 约束与 `max_tokens: 420`。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`424` passed / `25` skipped，含 `news-event-processing.test.ts` `3/3`）及 Web 生产构建均已通过，待提交并开 PR。
