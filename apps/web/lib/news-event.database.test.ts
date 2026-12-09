@@ -201,7 +201,7 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
             return Response.json({ data: [{ embedding: vector }] })
           }
           const payload = JSON.parse(String(init.body))
-          expect(payload.model).toBe('qwen3.5-9b')
+          expect(payload.model).toBe('MiniCPM5-15B-A2.5B')
           const article = JSON.parse(payload.messages[1].content)
           if (!article.text) {
             calls.push('decide')

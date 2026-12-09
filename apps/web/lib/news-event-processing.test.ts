@@ -234,7 +234,7 @@ describe('news-event batch budget and structured JSON requests', () => {
     expect(decision.decision).toBe('unrelated')
 
     expect(payloads[0]).toMatchObject({
-      model: 'qwen3.5-9b',
+      model: 'MiniCPM5-15B-A2.5B',
       max_tokens: 800,
       response_format: {
         type: 'json_schema',
@@ -242,7 +242,7 @@ describe('news-event batch budget and structured JSON requests', () => {
       }
     })
     expect(payloads[1]).toMatchObject({
-      model: 'qwen3.5-9b',
+      model: 'MiniCPM5-15B-A2.5B',
       max_tokens: 160,
       response_format: { type: 'json_object' }
     })

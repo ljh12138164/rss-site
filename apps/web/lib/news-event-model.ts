@@ -23,6 +23,7 @@ export type Suggestion = {
 }
 
 const origin = 'https://llm.ljhboard.cn/v1/'
+const NEWS_CHAT_MODEL = 'MiniCPM5-15B-A2.5B'
 async function request(path: string, payload: object, signal: AbortSignal) {
   const response = await fetch(new URL(path, origin), {
     method: 'POST',
@@ -129,7 +130,7 @@ export async function summarizeNews(
     {
       name: 'news.summarize',
       kind: 'LLM',
-      model: 'qwen3.5-9b',
+      model: NEWS_CHAT_MODEL,
       provider: 'openai',
       feature: 'news-summary',
       target: 'mac-local',
@@ -140,7 +141,7 @@ export async function summarizeNews(
       const result = await request(
         'chat/completions',
         {
-          model: 'qwen3.5-9b',
+          model: NEWS_CHAT_MODEL,
           temperature: 0,
           max_tokens: 800,
           chat_template_kwargs: { enable_thinking: false },
@@ -210,7 +211,7 @@ export async function decideNews(
     {
       name: 'news.decide',
       kind: 'LLM',
-      model: 'qwen3.5-9b',
+      model: NEWS_CHAT_MODEL,
       provider: 'openai',
       feature: 'news-decide',
       target: 'mac-local',
@@ -221,7 +222,7 @@ export async function decideNews(
       const result = await request(
         'chat/completions',
         {
-          model: 'qwen3.5-9b',
+          model: NEWS_CHAT_MODEL,
           temperature: 0,
           max_tokens: 160,
           chat_template_kwargs: { enable_thinking: false },
