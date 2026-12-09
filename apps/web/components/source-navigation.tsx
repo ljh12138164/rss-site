@@ -20,22 +20,22 @@ export function SourceNavigation({
 }) {
   const itemClass = (selected: boolean) =>
     cn(
-      'relative flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
+      'relative flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition-[color,background-color,border-color,transform] duration-150 focus-visible:outline-2 focus-visible:outline-ring',
       selected
-        ? 'border-strong bg-accent font-semibold text-foreground'
-        : 'border-border bg-card text-muted-foreground hover:border-strong hover:text-foreground'
+        ? 'border-strong bg-accent font-semibold text-foreground shadow-xs'
+        : 'border-border bg-card/85 text-muted-foreground hover:-translate-y-px hover:border-strong hover:bg-card hover:text-foreground'
     )
 
   const activeBar = (
     <span
       aria-hidden="true"
-      className="absolute inset-x-1.5 bottom-0 h-[2px]"
+      className="size-1.5 shrink-0 rounded-full"
       style={{ backgroundColor: lineColor ?? 'var(--primary)' }}
     />
   )
 
   return (
-    <nav aria-label={ariaLabel} className="min-w-0 border-b border-border pb-3">
+    <nav aria-label={ariaLabel} className="min-w-0 border-b border-border pb-3.5">
       <div className="-mx-4 overflow-x-auto overflow-y-hidden px-4 pb-1 slim-scrollbar sm:mx-0 sm:px-0">
         <ul className="flex min-w-max items-center gap-1.5 sm:min-w-0 sm:flex-wrap sm:gap-2">
           <li>

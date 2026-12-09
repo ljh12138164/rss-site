@@ -42,74 +42,84 @@
 }
 
 :root {
-  --radius: 0.25rem;
-  /* Light Porcelain Tile (地铁白瓷) */
-  --background: #eef2f7;
-  --rail: #f8fafd;
+  --radius: 0.75rem;
+  /* Light Porcelain Cobalt (丝光瓷白) */
+  --background: #f4f6fa;
+  --rail: #fafbfd;
   --foreground: #0b1224;
   --card: #ffffff;
   --card-foreground: #0b1224;
   --popover: #ffffff;
   --popover-foreground: #0b1224;
-  --primary: #1e5bff;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #e3eaf3;
+  --secondary: #e7edf6;
   --secondary-foreground: #0b1224;
-  --muted: #e5ebf4;
-  --muted-foreground: #475569;
-  --accent: #dbeafe;
+  --muted: #e9eef6;
+  --muted-foreground: #4c5a70;
+  --accent: #e8f0fe;
   --accent-foreground: #1e3a8a;
   --destructive: #dc2626;
-  --border: #cbd5e1;
-  --input: #94a3b8;
-  --ring: #1e5bff;
-  --strong: #94a3b8;
-  --row-highlight: rgb(30 91 255 / 5.5%);
-  --skeleton: #dce3ee;
-  --skeleton-highlight: rgb(255 255 255 / 78%);
-  --search-highlight: #1e5bff;
+  --border: rgb(15 23 42 / 10%);
+  --input: rgb(15 23 42 / 24%);
+  --ring: #2563eb;
+  --strong: rgb(15 23 42 / 22%);
+  --row-highlight: rgb(37 99 235 / 4.5%);
+  --skeleton: #e2e8f2;
+  --skeleton-highlight: rgb(255 255 255 / 82%);
+  --search-highlight: #2563eb;
   --search-highlight-foreground: #ffffff;
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 90%);
+  --surface-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 10px 26px -16px rgb(15 23 42 / 12%);
+  --surface-shadow-hover: 0 4px 12px rgb(15 23 42 / 6%), 0 16px 32px -16px rgb(37 99 235 / 16%);
+  --spotlight-color: rgb(37 99 235 / 7%);
+  --masthead-wash: rgb(37 99 235 / 8%);
   /* 6 Transit Lines (light contrast tuned) */
   --line-ai: #059669;
-  --line-tech: #1e5bff;
-  --line-news: #b45309;
+  --line-tech: #2563eb;
+  --line-news: #d97706;
   --line-social: #db2777;
-  --line-finance: #6d28d9;
+  --line-finance: #7c3aed;
   --line-games: #e11d48;
 }
 
 .dark {
-  /* Midnight Blue Enamel (午夜蓝搪瓷) */
-  --background: #0b1224;
-  --rail: #091020;
-  --foreground: #f8fafc;
-  --card: #111b33;
-  --card-foreground: #f8fafc;
-  --popover: #14203b;
-  --popover-foreground: #f8fafc;
-  --primary: #10b981;
-  --primary-foreground: #051b14;
-  --secondary: #172444;
-  --secondary-foreground: #f8fafc;
-  --muted: #15213d;
+  /* Midnight Obsidian Emerald (曜石夜翠) */
+  --background: #070b14;
+  --rail: #090e1a;
+  --foreground: #f4f7fc;
+  --card: #0f1729;
+  --card-foreground: #f4f7fc;
+  --popover: #131d33;
+  --popover-foreground: #f4f7fc;
+  --primary: #22d3a6;
+  --primary-foreground: #031c16;
+  --secondary: #16223b;
+  --secondary-foreground: #f4f7fc;
+  --muted: #141f36;
   --muted-foreground: #94a3b8;
-  --accent: #182749;
+  --accent: #15223d;
   --accent-foreground: #f1f5f9;
   --destructive: #f87171;
-  --border: rgb(248 250 252 / 13%);
-  --input: rgb(248 250 252 / 22%);
-  --ring: #10b981;
-  --strong: rgb(248 250 252 / 24%);
-  --row-highlight: rgb(23 36 68 / 72%);
-  --skeleton: #162240;
+  --border: rgb(148 163 184 / 14%);
+  --input: rgb(148 163 184 / 24%);
+  --ring: #22d3a6;
+  --strong: rgb(148 163 184 / 28%);
+  --row-highlight: rgb(22 34 61 / 72%);
+  --skeleton: #15213a;
   --skeleton-highlight: rgb(248 250 252 / 8%);
-  --search-highlight: #10b981;
-  --search-highlight-foreground: #051b14;
-  /* 6 Transit Lines (midnight enamel luminance) */
-  --line-ai: #10b981;
-  --line-tech: #3b82f6;
-  --line-news: #ffc20e;
-  --line-social: #ec4899;
+  --search-highlight: #22d3a6;
+  --search-highlight-foreground: #031c16;
+  --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 28%), 0 12px 30px -18px rgb(0 0 0 / 60%);
+  --surface-shadow-hover: 0 8px 24px -10px rgb(0 0 0 / 70%), 0 0 0 1px rgb(34 211 166 / 18%);
+  --spotlight-color: rgb(34 211 166 / 9%);
+  --masthead-wash: rgb(34 211 166 / 10%);
+  /* 6 Transit Lines (midnight obsidian luminance) */
+  --line-ai: #22d3a6;
+  --line-tech: #60a5fa;
+  --line-news: #f59e0b;
+  --line-social: #f472b6;
   --line-finance: #a78bfa;
   --line-games: #fb7185;
 }
@@ -141,6 +151,22 @@
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
+@keyframes live-signal-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.live-signal-dot {
+  animation: live-signal-pulse 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #nprogress .bar {
     /* biome-ignore lint/complexity/noImportantStyles: NProgress applies transitions inline. */
@@ -148,6 +174,14 @@
   }
 
   .skeleton-shimmer::after {
+    display: none;
+  }
+
+  .live-signal-dot {
+    animation: none;
+  }
+
+  .spotlight-surface::before {
     display: none;
   }
 }
@@ -182,6 +216,7 @@
   body {
     @apply m-0 bg-background text-foreground;
     font-family: var(--font-sans);
+    caret-color: var(--primary);
   }
   ::selection {
     background: var(--primary);
@@ -198,8 +233,50 @@
   .headline-display {
     font-family: var(--font-sans);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+
+  /* Tactile layered editorial card surface */
+  .editorial-surface {
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: var(--surface-highlight), var(--surface-shadow);
+    transition:
+      border-color 180ms ease,
+      box-shadow 220ms ease,
+      background-color 180ms ease;
+  }
+  .editorial-surface-interactive:hover {
+    border-color: var(--strong);
+    box-shadow: var(--surface-highlight), var(--surface-shadow-hover);
+  }
+
+  /* Pointer-tracked soft radial spotlight overlay */
+  .spotlight-surface {
+    position: relative;
+    overflow: hidden;
+  }
+  .spotlight-surface::before {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: "";
+    opacity: 0;
+    background: radial-gradient(
+      420px circle at var(--mx, 50%) var(--my, 50%),
+      var(--spotlight-color),
+      transparent 65%
+    );
+    transition: opacity 240ms ease;
+  }
+  .spotlight-surface:hover::before {
+    opacity: 1;
+  }
+
+  /* Subtle masthead top wash */
+  .masthead-ambient {
+    background-image: radial-gradient(68% 120% at 18% 0%, var(--masthead-wash) 0%, transparent 72%);
   }
 
   /* Architectural hairline divider */
@@ -316,23 +393,27 @@
   margin-block: 0.4em;
 }
 .article-content blockquote {
-  border-left: 2px solid var(--primary);
-  padding: 0.65em 1.2em;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85em 1.2em;
   color: var(--muted-foreground);
   background: var(--card);
+  box-shadow: var(--surface-highlight);
 }
 .article-content a {
   color: var(--primary);
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
 }
 .article-content pre {
   max-width: 100%;
   overflow-x: auto;
-  padding: 1.1em;
+  padding: 1.15em;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: 0.75rem;
   background: var(--card);
+  box-shadow: var(--surface-highlight);
   line-height: 1.65;
   white-space: pre;
 }

@@ -20,11 +20,11 @@ export function SiteShell({
         <TranslatedText id="common.skipToContent" />
       </a>
       <TransitSidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="masthead-ambient flex min-w-0 flex-1 flex-col">
         <SiteHeader />
         <main
           className={cn(
-            'mx-auto w-full max-w-6xl min-w-0 flex-1 px-4 py-6 pb-20 sm:px-7 sm:py-8 lg:pb-12',
+            'mx-auto w-full max-w-[1220px] min-w-0 flex-1 px-4 py-6 pb-24 sm:px-8 sm:py-8 lg:pb-14',
             mainClassName
           )}
           id="main-content"

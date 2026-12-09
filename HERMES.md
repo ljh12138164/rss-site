@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-09 全站 UI 视觉重塑与 GSAP 动效编排
+
+- 分支 `feat/editorial-ui-gsap-redesign`，目标 `master`（基于 `origin/master` `57b7ab1`），见 [开发记录](docs/development/editorial-ui-gsap-redesign.md)。新增 `gsap` 依赖并实现统一动效编排 [editorial-motion.tsx](apps/web/components/editorial-motion.tsx)（首屏错峰、`ScrollTrigger` 滚动显现、指针聚光、头条 3D 微倾角与阅读顶部进度条，严格尊重 `prefers-reduced-motion`）；升级 [globals.css](apps/web/app/globals.css) 曜石夜翠/丝光瓷白分层表面与 `0.75rem` 圆角体系，重塑全局导航壳子、首页头条特写卡与 6 频道 Bento 卡片、频道与事件列表及文章阅读页/AI 洞察摘要卡。本地 `pnpm lint`（`437` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`426` passed / `25` skipped）、Web 生产构建与 `1440px`/`390px` 亮/暗双主题浏览器实渲染走查均已通过，待提交并开 PR。
+
 ## 2026-12-09 将新闻向量索引表转为 LOGGED 并批量恢复磁盘缓存
 
 - 分支 `fix/logged-vectors-and-bulk-repair`，目标 `master`（基于 `391e4b4`），见 [开发记录](docs/development/logged-vectors-and-bulk-repair.md)。新增迁移 `040-logged-news-event-vectors.sql` 将 `private.news_event_vectors` 转为 `LOGGED` 防止崩溃恢复清空；在 `processNewsEventBatch()` 中新增 `repairCachedVectors()`，在进入 8 槽模型处理循环前以 500 条/批从本地磁盘缓存批量写回缺失索引。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`425` passed / `25` skipped）、Web 构建及 `render-cron-sql.mjs` 均已通过，待提交并开 PR。
