@@ -5,6 +5,7 @@ const {
   getEvent,
   getNewsArticle,
   readNewsEvent,
+  readNewsSummary,
   translateArticleOnce,
   translateArticleStream,
   translateEventOnce
@@ -12,6 +13,7 @@ const {
   getEvent: vi.fn(),
   getNewsArticle: vi.fn(),
   readNewsEvent: vi.fn(),
+  readNewsSummary: vi.fn(),
   translateArticleOnce: vi.fn(),
   translateArticleStream: vi.fn(),
   translateEventOnce: vi.fn()
@@ -26,6 +28,7 @@ vi.mock('./news-event-repository', () => ({
   readNewsEvent,
   readNewsEventTimelines: vi.fn()
 }))
+vi.mock('./news-summary-cache', () => ({ readNewsSummary }))
 vi.mock('./signal-article', () => ({ getNewsArticle }))
 vi.mock('./article-translation', () => ({
   translateArticleOnce,
@@ -158,5 +161,32 @@ describe('News event timeline RPC', () => {
       title: '初始事件标题',
       entries
     })
+  })
+})
+
+describe('News auto summary RPC', () => {
+  it('reads zh-CN summary by default when locale query is omitted', async () => {
+    const summary = { overview: '概述', keyPoints: ['一', '二', '三'], basis: 'content' }
+    readNewsSummary.mockResolvedValueOnce(summary)
+    const response = await app.request(`/api/news/summary/${id}`)
+    expect(response.status).toBe(200)
+    expect(readNewsSummary).toHaveBeenCalledWith(id, 'zh-CN')
+    expect(await response.json()).toEqual({ summary })
+  })
+
+  it('passes locale=en to readNewsSummary when requested', async () => {
+    const summary = { overview: 'Overview', keyPoints: ['1', '2', '3'], basis: 'content' }
+    readNewsSummary.mockResolvedValueOnce(summary)
+    const response = await app.request(`/api/news/summary/${id}?locale=en`)
+    expect(response.status).toBe(200)
+    expect(readNewsSummary).toHaveBeenCalledWith(id, 'en')
+    expect(await response.json()).toEqual({ summary })
+  })
+
+  it('rejects unsupported locale query parameters', async () => {
+    const response = await app.request(`/api/news/summary/${id}?locale=fr`)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: 'invalid_locale' })
+    expect(readNewsSummary).not.toHaveBeenCalled()
   })
 })

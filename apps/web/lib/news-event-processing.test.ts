@@ -87,8 +87,18 @@ describe('news-event batch budget and structured JSON requests', () => {
             {
               message: {
                 content: JSON.stringify({
-                  overview: '机构发布重要公告并明确后续安排。',
-                  keyPoints: ['要点一说明背景。', '要点二说明动作。', '要点三说明进展。']
+                  zh: {
+                    overview: '机构发布重要公告并明确后续安排。',
+                    keyPoints: ['要点一说明背景。', '要点二说明动作。', '要点三说明进展。']
+                  },
+                  en: {
+                    overview: 'The agency issued an announcement outlining next steps.',
+                    keyPoints: [
+                      'Point one explains the background.',
+                      'Point two outlines the action.',
+                      'Point three notes next steps.'
+                    ]
+                  }
                 })
               }
             }
@@ -119,8 +129,14 @@ describe('news-event batch budget and structured JSON requests', () => {
             {
               message: {
                 content: JSON.stringify({
-                  overview: '测试概述。',
-                  keyPoints: ['要点一。', '要点二。', '要点三。']
+                  zh: {
+                    overview: '测试概述。',
+                    keyPoints: ['要点一。', '要点二。', '要点三。']
+                  },
+                  en: {
+                    overview: 'Test overview.',
+                    keyPoints: ['Point one.', 'Point two.', 'Point three.']
+                  }
                 })
               }
             }
@@ -154,8 +170,14 @@ describe('news-event batch budget and structured JSON requests', () => {
               {
                 message: {
                   content: JSON.stringify({
-                    overview: '概述',
-                    keyPoints: ['要点1', '要点2', '要点3']
+                    zh: {
+                      overview: '概述',
+                      keyPoints: ['要点1', '要点2', '要点3']
+                    },
+                    en: {
+                      overview: 'Overview',
+                      keyPoints: ['Point 1', 'Point 2', 'Point 3']
+                    }
                   })
                 }
               }
@@ -175,9 +197,16 @@ describe('news-event batch budget and structured JSON requests', () => {
       AbortSignal.timeout(5_000)
     )
     expect(summary).toEqual({
-      overview: '概述',
-      keyPoints: ['要点1', '要点2', '要点3'],
-      basis: 'content'
+      'zh-CN': {
+        overview: '概述',
+        keyPoints: ['要点1', '要点2', '要点3'],
+        basis: 'content'
+      },
+      en: {
+        overview: 'Overview',
+        keyPoints: ['Point 1', 'Point 2', 'Point 3'],
+        basis: 'content'
+      }
     })
 
     const decision = await decideNews(
@@ -205,18 +234,41 @@ describe('news-event batch budget and structured JSON requests', () => {
     expect(decision.decision).toBe('unrelated')
 
     expect(payloads[0]).toMatchObject({
-      model: 'qwen3.5-9b',
-      max_tokens: 420,
+      model: 'MiniCPM5-15B-A2.5B',
+      max_tokens: 800,
       response_format: {
         type: 'json_schema',
-        json_schema: { name: 'news_summary', strict: true }
+        json_schema: { name: 'bilingual_news_summary', strict: true }
       }
     })
     expect(payloads[1]).toMatchObject({
-      model: 'qwen3.5-9b',
+      model: 'MiniCPM5-15B-A2.5B',
       max_tokens: 160,
       response_format: { type: 'json_object' }
     })
+  })
+
+  it('rejects incomplete bilingual summary responses missing en or zh', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  zh: { overview: '概述', keyPoints: ['要点1', '要点2', '要点3'] }
+                })
+              }
+            }
+          ]
+        })
+      )
+    )
+
+    await expect(
+      summarizeNews('标题', '正文内容'.repeat(60), 'content', AbortSignal.timeout(5_000))
+    ).rejects.toThrow('invalid news summary')
   })
 
   it('bulk-restores cached vector rows from disk without consuming LLM batch slots', async () => {
@@ -259,8 +311,8 @@ describe('news-event batch budget and structured JSON requests', () => {
             {
               message: {
                 content: JSON.stringify({
-                  overview: '概述',
-                  keyPoints: ['要点一', '要点二', '要点三']
+                  zh: { overview: '概述', keyPoints: ['要点一', '要点二', '要点三'] },
+                  en: { overview: 'Overview', keyPoints: ['Point 1', 'Point 2', 'Point 3'] }
                 })
               }
             }
