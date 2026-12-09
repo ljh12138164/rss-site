@@ -37,10 +37,9 @@ function EventProgressCard({
   return (
     <section
       aria-labelledby={`article-event-${eventId}`}
-      className="mt-6 rounded-sm border border-border border-l-2 bg-card"
-      style={{ borderLeftColor: 'var(--line-news)' }}
+      className="mt-6 overflow-hidden rounded-lg border border-border bg-card"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs tabular-nums text-muted-foreground">
             <span
@@ -69,7 +68,7 @@ function EventProgressCard({
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-sm border border-border bg-background/60 px-2.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <span>查看全部 {steps.length} 条进展</span>
           <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -139,7 +138,7 @@ function EventProgressCard({
                 <div
                   className={
                     isCurrent
-                      ? `min-w-0 ${hasNextAnchor ? 'mb-3 ' : ''}rounded-sm border border-primary/40 bg-primary/6 px-3 py-2`
+                      ? `min-w-0 ${hasNextAnchor ? 'mb-3 ' : ''}rounded-md border border-primary/40 bg-primary/6 px-3 py-2`
                       : `min-w-0 ${hasNextAnchor ? 'pb-3' : ''}`
                   }
                 >

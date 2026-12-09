@@ -32,6 +32,7 @@ import { ArticleNewsEvent } from './article-news-event'
 import { ArticleSummary } from './article-summary'
 import { ArticleTranslation } from './article-translation'
 import { BilibiliVideo } from './bilibili-video'
+import { EditorialMotion, ReadingProgressBar } from './editorial-motion'
 import { HoverPrefetchLink } from './hover-prefetch-link'
 import { FormattedDate, TranslatedRegion, TranslatedText } from './site-language'
 import { SiteShell } from './site-shell'
@@ -160,6 +161,7 @@ export function ArticleReader({
 
   return (
     <SiteShell mainClassName="py-6 sm:py-10">
+      <ReadingProgressBar />
       <ArticleHistoryTracker
         id={article.id}
         title={article.title}
@@ -168,95 +170,121 @@ export function ArticleReader({
         sourceName={source.name}
         section={section.id}
       />
-      <article
-        className={cn(
-          'mx-auto w-full max-w-[46rem] min-w-0',
-          mayHaveToc ? 'xl:max-w-[62rem]' : 'xl:has-[[data-article-toc]]:max-w-[62rem]'
-        )}
-      >
-        <TranslatedRegion
-          as="nav"
-          labelId="common.breadcrumb"
-          className="mb-6 flex max-w-[46rem] flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground"
+      <EditorialMotion mode="article">
+        <article
+          className={cn(
+            'mx-auto w-full max-w-[46rem] min-w-0',
+            mayHaveToc ? 'xl:max-w-[62rem]' : 'xl:has-[[data-article-toc]]:max-w-[62rem]'
+          )}
         >
-          <HoverPrefetchLink
-            className="inline-flex min-h-11 items-center transition-colors hover:text-primary"
-            href="/"
+          <TranslatedRegion
+            as="nav"
+            labelId="common.breadcrumb"
+            className="mb-6 flex max-w-[46rem] flex-wrap items-center gap-1.5 font-mono text-xs text-muted-foreground"
           >
-            <TranslatedText id="common.allStories" />
-          </HoverPrefetchLink>
-          <span aria-hidden="true">/</span>
-          <HoverPrefetchLink
-            className="inline-flex min-h-11 items-center transition-colors hover:text-primary"
-            href={`/${section.id}`}
-          >
-            <TranslatedText id={`sections.${section.id}.title`} />
-          </HoverPrefetchLink>
-          <span aria-hidden="true">/</span>
-          <HoverPrefetchLink
-            className="inline-flex min-h-11 items-center transition-colors hover:text-primary"
-            href={`/${section.id}/${source.id}`}
-          >
-            {source.shortName}
-          </HoverPrefetchLink>
-        </TranslatedRegion>
-        <ArticleTranslation
-          articleId={article.id}
-          source={source.id}
-          title={article.title}
-          contentHtml={body}
-          summary={summary}
-          eventTimeline={section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
-          video={
-            isBilibili ? (
-              <BilibiliVideo
-                key={article.id}
-                title={article.title}
-                playerUrl={bilibiliPlayerUrl(article.url)}
-                cover={article.imageUrl}
-              />
-            ) : undefined
-          }
-          canTranslate={canTranslate}
-          summaryControl={
-            canSummarize ? (
-              <ArticleSummary
-                key={summaryKey}
-                cacheKey={summaryKey}
-                articleId={article.id}
-                automatic={section.id === 'news'}
-              />
-            ) : undefined
-          }
-          sourceLabel={
-            <div className="mb-4 flex items-center gap-2 font-mono text-xs font-semibold text-primary">
-              <SourceIcon source={source} className="size-4" />
-              <span>{source.name}</span>
-            </div>
-          }
-          metadata={
-            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-muted-foreground">
-              {displayAuthor && <span>{displayAuthor}</span>}
-              {article.publishedAt && (
-                <time dateTime={article.publishedAt.toISOString()}>
-                  <FormattedDate date={article.publishedAt} options={dateOptions} />
-                </time>
-              )}
-              <a
-                href={outbound}
-                target="_blank"
-                rel="noreferrer noopener external"
-                data-outbound
-                className="group inline-flex min-h-11 items-center gap-1 transition-colors hover:text-primary"
+            <HoverPrefetchLink
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
+              href="/"
+            >
+              <TranslatedText id="common.allStories" />
+            </HoverPrefetchLink>
+            <span aria-hidden="true">/</span>
+            <HoverPrefetchLink
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
+              href={`/${section.id}`}
+            >
+              <TranslatedText id={`sections.${section.id}.title`} />
+            </HoverPrefetchLink>
+            <span aria-hidden="true">/</span>
+            <HoverPrefetchLink
+              className="inline-flex min-h-9 items-center rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
+              href={`/${section.id}/${source.id}`}
+            >
+              {source.shortName}
+            </HoverPrefetchLink>
+          </TranslatedRegion>
+          <ArticleTranslation
+            articleId={article.id}
+            source={source.id}
+            title={article.title}
+            contentHtml={body}
+            summary={summary}
+            eventTimeline={section.id === 'news' && <ArticleNewsEvent articleId={article.id} />}
+            video={
+              isBilibili ? (
+                <BilibiliVideo
+                  key={article.id}
+                  title={article.title}
+                  playerUrl={bilibiliPlayerUrl(article.url)}
+                  cover={article.imageUrl}
+                />
+              ) : undefined
+            }
+            canTranslate={canTranslate}
+            summaryControl={
+              canSummarize ? (
+                <ArticleSummary
+                  key={summaryKey}
+                  cacheKey={summaryKey}
+                  articleId={article.id}
+                  automatic={section.id === 'news'}
+                />
+              ) : undefined
+            }
+            sourceLabel={
+              <div
+                data-motion="hero-stagger"
+                className="mb-4 inline-flex items-center gap-2 font-mono text-xs font-semibold text-primary"
               >
-                <TranslatedText
-                  id={isBilibili ? 'article.bilibiliWatch' : 'article.viewOriginal'}
+                <SourceIcon source={source} className="size-4" />
+                <span>{source.name}</span>
+              </div>
+            }
+            metadata={
+              <div
+                data-motion="hero-stagger"
+                className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-xs text-muted-foreground"
+              >
+                {displayAuthor && <span>{displayAuthor}</span>}
+                {article.publishedAt && (
+                  <time dateTime={article.publishedAt.toISOString()}>
+                    <FormattedDate date={article.publishedAt} options={dateOptions} />
+                  </time>
+                )}
+                <a
+                  href={outbound}
+                  target="_blank"
+                  rel="noreferrer noopener external"
+                  data-outbound
+                  className="group inline-flex min-h-10 items-center gap-1 rounded-md px-2 transition-colors hover:bg-accent hover:text-primary"
+                >
+                  <TranslatedText
+                    id={isBilibili ? 'article.bilibiliWatch' : 'article.viewOriginal'}
+                  />
+                  <ArrowUpRight
+                    className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+                <ArticleBookmarkButton
+                  id={article.id}
+                  title={article.title}
+                  url={article.url}
+                  source={source.id}
+                  sourceName={source.name}
+                  section={section.id}
                 />
-                <ArrowUpRight
-                  className="size-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                  aria-hidden="true"
-                />
-              </a>
+              </div>
+            }
+          />
+          <footer
+            data-motion="reveal"
+            className="mt-8 flex max-w-[46rem] flex-wrap items-center justify-between gap-4 border-t border-border py-6"
+          >
+            <p className="max-w-md text-xs leading-6 text-muted-foreground">
+              <TranslatedText id="article.sourceAttribution" values={{ source: source.name }} />
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
               <ArticleBookmarkButton
                 id={article.id}
                 title={article.title}
@@ -265,61 +293,49 @@ export function ArticleReader({
                 sourceName={source.name}
                 section={section.id}
               />
+              <a
+                href={outbound}
+                target="_blank"
+                rel="noreferrer noopener external"
+                data-outbound
+                className="group inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3.5 text-xs font-medium text-primary transition-colors hover:border-strong hover:bg-accent"
+              >
+                <TranslatedText
+                  id={isBilibili ? 'article.bilibiliWatch' : 'article.readOriginal'}
+                />
+                <ArrowUpRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                />
+              </a>
             </div>
-          }
-        />
-        <footer className="mt-8 flex max-w-[46rem] flex-wrap items-center justify-between gap-4 border-t border-border py-6">
-          <p className="max-w-md text-xs leading-6 text-muted-foreground">
-            <TranslatedText id="article.sourceAttribution" values={{ source: source.name }} />
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <ArticleBookmarkButton
-              id={article.id}
-              title={article.title}
-              url={article.url}
-              source={source.id}
-              sourceName={source.name}
-              section={section.id}
-            />
-            <a
-              href={outbound}
-              target="_blank"
-              rel="noreferrer noopener external"
-              data-outbound
-              className="group inline-flex min-h-11 items-center gap-2 font-medium text-primary hover:underline"
+          </footer>
+          {related.length > 0 && (
+            <section
+              data-motion="reveal"
+              className="mt-6 max-w-[46rem] border-t border-border pt-6"
+              aria-labelledby="same-source-articles"
             >
-              <TranslatedText id={isBilibili ? 'article.bilibiliWatch' : 'article.readOriginal'} />
-              <ArrowUpRight
-                aria-hidden="true"
-                className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-              />
-            </a>
-          </div>
-        </footer>
-        {related.length > 0 && (
-          <section
-            className="mt-6 max-w-[46rem] border-t border-border pt-6"
-            aria-labelledby="same-source-articles"
-          >
-            <h2 id="same-source-articles" className="text-balance text-lg font-semibold">
-              <TranslatedText id="article.sameSource" />
-            </h2>
-            <ul className="mt-3 space-y-2">
-              {related.map((item) => (
-                <li key={item.id}>
-                  <HoverPrefetchLink
-                    className="inline-flex min-h-11 items-center text-pretty text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
-                    href={createArticlePath(item.source, item.title, item.id)}
-                  >
-                    {item.title}
-                  </HoverPrefetchLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {structuredJson && <script type="application/ld+json">{structuredJson}</script>}
-      </article>
+              <h2 id="same-source-articles" className="text-balance text-lg font-semibold">
+                <TranslatedText id="article.sameSource" />
+              </h2>
+              <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                {related.map((item) => (
+                  <li key={item.id}>
+                    <HoverPrefetchLink
+                      className="flex min-h-14 items-center rounded-lg border border-border bg-card p-3.5 text-sm font-medium leading-6 text-pretty text-foreground transition-colors hover:border-strong hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+                      href={createArticlePath(item.source, item.title, item.id)}
+                    >
+                      <span className="line-clamp-2">{item.title}</span>
+                    </HoverPrefetchLink>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {structuredJson && <script type="application/ld+json">{structuredJson}</script>}
+        </article>
+      </EditorialMotion>
     </SiteShell>
   )
 }

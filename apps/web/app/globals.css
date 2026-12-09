@@ -42,74 +42,74 @@
 }
 
 :root {
-  --radius: 0.25rem;
-  /* Light Porcelain Tile (地铁白瓷) */
-  --background: #eef2f7;
-  --rail: #f8fafd;
-  --foreground: #0b1224;
+  --radius: 0.5rem;
+  /* Light Architectural Paper */
+  --background: #f7f7f8;
+  --rail: #fbfbfc;
+  --foreground: #111318;
   --card: #ffffff;
-  --card-foreground: #0b1224;
+  --card-foreground: #111318;
   --popover: #ffffff;
-  --popover-foreground: #0b1224;
-  --primary: #1e5bff;
+  --popover-foreground: #111318;
+  --primary: #1d4ed8;
   --primary-foreground: #ffffff;
-  --secondary: #e3eaf3;
-  --secondary-foreground: #0b1224;
-  --muted: #e5ebf4;
-  --muted-foreground: #475569;
-  --accent: #dbeafe;
+  --secondary: #eff1f4;
+  --secondary-foreground: #111318;
+  --muted: #f1f2f5;
+  --muted-foreground: #5c6370;
+  --accent: #eef2ff;
   --accent-foreground: #1e3a8a;
   --destructive: #dc2626;
-  --border: #cbd5e1;
-  --input: #94a3b8;
-  --ring: #1e5bff;
-  --strong: #94a3b8;
-  --row-highlight: rgb(30 91 255 / 5.5%);
-  --skeleton: #dce3ee;
-  --skeleton-highlight: rgb(255 255 255 / 78%);
-  --search-highlight: #1e5bff;
+  --border: #e5e7eb;
+  --input: #cbd5e1;
+  --ring: #1d4ed8;
+  --strong: #cbd5e1;
+  --row-highlight: #f8f9fb;
+  --skeleton: #e6e8ec;
+  --skeleton-highlight: rgb(255 255 255 / 75%);
+  --search-highlight: #1d4ed8;
   --search-highlight-foreground: #ffffff;
-  /* 6 Transit Lines (light contrast tuned) */
+  /* 6 Transit Lines (refined editorial saturation) */
   --line-ai: #059669;
-  --line-tech: #1e5bff;
+  --line-tech: #1d4ed8;
   --line-news: #b45309;
-  --line-social: #db2777;
+  --line-social: #be185d;
   --line-finance: #6d28d9;
-  --line-games: #e11d48;
+  --line-games: #be123c;
 }
 
 .dark {
-  /* Midnight Blue Enamel (午夜蓝搪瓷) */
-  --background: #0b1224;
-  --rail: #091020;
-  --foreground: #f8fafc;
-  --card: #111b33;
-  --card-foreground: #f8fafc;
-  --popover: #14203b;
-  --popover-foreground: #f8fafc;
-  --primary: #10b981;
-  --primary-foreground: #051b14;
-  --secondary: #172444;
-  --secondary-foreground: #f8fafc;
-  --muted: #15213d;
-  --muted-foreground: #94a3b8;
-  --accent: #182749;
-  --accent-foreground: #f1f5f9;
+  /* Dark Architectural Charcoal */
+  --background: #0b0c0f;
+  --rail: #0f1115;
+  --foreground: #f2f4f7;
+  --card: #13161c;
+  --card-foreground: #f2f4f7;
+  --popover: #181c24;
+  --popover-foreground: #f2f4f7;
+  --primary: #34d399;
+  --primary-foreground: #052017;
+  --secondary: #1b2029;
+  --secondary-foreground: #f2f4f7;
+  --muted: #181c24;
+  --muted-foreground: #949ba8;
+  --accent: #1c222d;
+  --accent-foreground: #f2f4f7;
   --destructive: #f87171;
-  --border: rgb(248 250 252 / 13%);
-  --input: rgb(248 250 252 / 22%);
-  --ring: #10b981;
-  --strong: rgb(248 250 252 / 24%);
-  --row-highlight: rgb(23 36 68 / 72%);
-  --skeleton: #162240;
-  --skeleton-highlight: rgb(248 250 252 / 8%);
-  --search-highlight: #10b981;
-  --search-highlight-foreground: #051b14;
-  /* 6 Transit Lines (midnight enamel luminance) */
-  --line-ai: #10b981;
-  --line-tech: #3b82f6;
-  --line-news: #ffc20e;
-  --line-social: #ec4899;
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 18%);
+  --ring: #34d399;
+  --strong: rgb(255 255 255 / 18%);
+  --row-highlight: rgb(255 255 255 / 3.5%);
+  --skeleton: #1a1e27;
+  --skeleton-highlight: rgb(255 255 255 / 6%);
+  --search-highlight: #34d399;
+  --search-highlight-foreground: #052017;
+  /* 6 Transit Lines (dark luminance tuned) */
+  --line-ai: #34d399;
+  --line-tech: #60a5fa;
+  --line-news: #fbbf24;
+  --line-social: #f472b6;
   --line-finance: #a78bfa;
   --line-games: #fb7185;
 }
@@ -141,6 +141,22 @@
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 
+@keyframes live-signal-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+.live-signal-dot {
+  animation: live-signal-pulse 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #nprogress .bar {
     /* biome-ignore lint/complexity/noImportantStyles: NProgress applies transitions inline. */
@@ -149,6 +165,10 @@
 
   .skeleton-shimmer::after {
     display: none;
+  }
+
+  .live-signal-dot {
+    animation: none;
   }
 }
 
@@ -182,6 +202,7 @@
   body {
     @apply m-0 bg-background text-foreground;
     font-family: var(--font-sans);
+    caret-color: var(--primary);
   }
   ::selection {
     background: var(--primary);
@@ -198,8 +219,14 @@
   .headline-display {
     font-family: var(--font-sans);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     text-wrap: balance;
+  }
+
+  /* Clean hairline editorial surface */
+  .editorial-surface {
+    background: var(--card);
+    border: 1px solid var(--border);
   }
 
   /* Architectural hairline divider */
@@ -316,22 +343,24 @@
   margin-block: 0.4em;
 }
 .article-content blockquote {
-  border-left: 2px solid var(--primary);
-  padding: 0.65em 1.2em;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.85em 1.2em;
   color: var(--muted-foreground);
   background: var(--card);
 }
 .article-content a {
   color: var(--primary);
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
 }
 .article-content pre {
   max-width: 100%;
   overflow-x: auto;
-  padding: 1.1em;
+  padding: 1.15em;
   border: 1px solid var(--border);
-  border-radius: 0.25rem;
+  border-radius: 0.5rem;
   background: var(--card);
   line-height: 1.65;
   white-space: pre;

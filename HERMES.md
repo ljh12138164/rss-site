@@ -1,8 +1,8 @@
 # HERMES
 
-## 2026-12-09 新抓取新闻自动生成中英双语摘要
+## 2026-12-09 全站 UI 视觉重塑与 GSAP 动效编排
 
-- 分支 `feat/bilingual-news-auto-summaries`，目标 `master`（基于 `origin/master` `57b7ab1`），见 [开发记录](docs/development/bilingual-news-auto-summaries.md)。复用 `private.news_article_summaries` 现有 `jsonb` 与触发器（不回填历史存量），并将 Mac 新闻模型名切换为 `MiniCPM5-15B-A2.5B`，单次 `json_schema` 调用同时生成 `zh-CN` 与 `en` 摘要（`max_tokens: 800`）；`GET /api/news/summary/:id` 支持 `?locale=`，向后兼容历史单语中文数据，英文界面浏览新新闻自动读取预生成英文摘要并保留旧文章按需生成回退。本地 `pnpm lint`（`435` 文件）、`pnpm check-types`（`3/3`）、`pnpm test`（`431` passed / `25` skipped）及 Web 生产构建均已通过，待更新 PR #161。
+- 分支 `feat/editorial-ui-gsap-redesign`，目标 `master`（基于 `origin/master` `57b7ab1`），见 [开发记录](docs/development/editorial-ui-gsap-redesign.md)。新增 `gsap` 依赖并实现统一动效编排 [editorial-motion.tsx](apps/web/components/editorial-motion.tsx)（首屏错峰、`ScrollTrigger` 滚动显现与阅读顶部进度条，严格尊重 `prefers-reduced-motion`）；按 `design-taste-frontend` 与 `impeccable/distill` 原则二次收敛 [globals.css](apps/web/app/globals.css) 中性画布/发丝线对比体系与 `--radius: 0.5rem` 尺度，移除卡片顶部彩色渐变条、聚光灯、3D 倾角、氛围洗光与桌面端重复频道胶囊栏，将首页热点排行与“各频道最新”重构为统一发丝线网格/列表面板并收敛阅读页与 AI 摘要卡片视觉细节。最终 `pnpm lint`（`437` 文件、`0` 错误）、`pnpm check-types`（`3/3`）、`pnpm test`（`9 + 131 + 286` passed / `25` skipped）、Web 生产构建（`13/13` 静态页）与 `1440px` 亮/暗主题首页浏览器复核均已完成，对应 PR [#162](https://github.com/ljh12138164/rss-site/pull/162)。
 
 ## 2026-12-09 将新闻向量索引表转为 LOGGED 并批量恢复磁盘缓存
 

@@ -44,18 +44,15 @@ interface ArticleTranslationProps {
 
 function StreamingSkeleton({ label }: { label: string }) {
   return (
-    <div
-      aria-live="polite"
-      className="mt-6 space-y-3 rounded-sm border border-border/70 bg-card/50 p-4"
-    >
+    <div aria-live="polite" className="mt-6 space-y-3 rounded-lg border border-border bg-card p-5">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <LoaderCircle className="size-3.5 animate-spin text-primary" aria-hidden="true" />
         <span>{label}</span>
       </div>
       <div aria-hidden="true" className="space-y-2">
-        <div className="h-3 w-full rounded-sm bg-muted" />
-        <div className="h-3 w-5/6 rounded-sm bg-muted" />
-        <div className="h-3 w-2/3 rounded-sm bg-muted" />
+        <div className="skeleton-shimmer h-3 w-full rounded-md bg-skeleton" />
+        <div className="skeleton-shimmer h-3 w-5/6 rounded-md bg-skeleton" />
+        <div className="skeleton-shimmer h-3 w-2/3 rounded-md bg-skeleton" />
       </div>
     </div>
   )
@@ -178,8 +175,9 @@ export function ArticleTranslation({
       <header className="max-w-[46rem] border-b border-border pb-7 sm:pb-9">
         {sourceLabel}
         <h1
+          data-motion="hero-stagger"
           lang={isChinese ? 'zh-CN' : titleLang}
-          className="headline-display text-pretty text-3xl leading-[1.25] sm:text-[2.5rem] sm:leading-[1.2]"
+          className="headline-display text-pretty text-2xl leading-[1.3] tracking-[-0.025em] sm:text-[2rem] sm:leading-[1.24]"
         >
           {displayedTitle}
         </h1>
@@ -193,7 +191,7 @@ export function ArticleTranslation({
         )}
         {metadata}
         {translationEnabled && (
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          <div data-motion="hero-stagger" className="mt-5 flex flex-wrap items-center gap-3">
             {activeTranslation ? (
               <>
                 <UiSegmentedGroup
@@ -253,6 +251,7 @@ export function ArticleTranslation({
           minutes={video ? null : estimateReadingMinutes(contentHtml || summary || '')}
         >
           <section
+            id="article-body-root"
             aria-label={
               video ? t('bilibiliDescription') : t(hasBody ? 'contentLabel' : 'excerptLabel')
             }
@@ -275,7 +274,7 @@ export function ArticleTranslation({
                           <ArticleHtmlBody
                             html={pair.translated}
                             lang="zh-CN"
-                            className="article-content mt-2.5 rounded-r-sm border-l-2 border-primary/50 bg-primary/8 py-2 pl-3.5 pr-2 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary group-hover:text-foreground"
+                            className="article-content mt-2.5 rounded-lg border border-primary/25 bg-primary/6 px-4 py-2.5 font-sans text-[0.95em] leading-relaxed text-muted-foreground transition-colors group-hover:border-primary/45 group-hover:text-foreground"
                           />
                         )}
                       </div>
@@ -285,7 +284,7 @@ export function ArticleTranslation({
               ) : (
                 <div className="bilingual-summary space-y-4">
                   {summary && (
-                    <div className="rounded-sm border border-border bg-card p-4 sm:p-5">
+                    <div className="rounded-lg border border-border bg-card p-5">
                       <p className="mb-2 font-mono text-xs font-semibold text-muted-foreground">
                         原文摘要
                       </p>
@@ -298,7 +297,7 @@ export function ArticleTranslation({
                     </div>
                   )}
                   {activeTranslation.summary ? (
-                    <div className="rounded-sm border border-primary/35 bg-primary/8 p-4 sm:p-5">
+                    <div className="rounded-lg border border-primary/35 bg-primary/8 p-5">
                       <p className="mb-2 font-mono text-xs font-semibold text-primary">中文摘要</p>
                       <p
                         lang="zh-CN"

@@ -161,7 +161,8 @@ function SummaryPanel({
   return (
     <section
       aria-label={t('summaryTitle')}
-      className="mt-6 rounded-sm border border-primary/45 bg-card p-4 sm:p-5"
+      data-motion="hero-stagger"
+      className="mt-6 rounded-lg border border-border bg-card p-5 sm:p-6"
     >
       <div className="flex min-w-0 items-center justify-between gap-3">
         <h2 className="flex min-w-0 items-center gap-2 text-balance font-mono text-sm font-semibold text-primary">
@@ -185,7 +186,7 @@ function SummaryPanel({
           }
           aria-expanded={summary ? visible : undefined}
           aria-controls={summary ? contentId : undefined}
-          className="rounded-sm px-3 text-xs text-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md border border-border bg-background px-3 text-xs text-primary hover:border-strong hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
         >
           {pending
             ? t('summaryGenerating')
@@ -210,9 +211,9 @@ function SummaryPanel({
             <p className="text-pretty text-sm text-muted-foreground">{t('summaryExtracting')}</p>
             {!draft && (
               <div aria-hidden="true" className="mt-3 space-y-2">
-                <div className="h-3 w-full rounded-sm bg-muted" />
-                <div className="h-3 w-5/6 rounded-sm bg-muted" />
-                <div className="h-3 w-2/3 rounded-sm bg-muted" />
+                <div className="skeleton-shimmer h-3 w-full rounded-md bg-skeleton" />
+                <div className="skeleton-shimmer h-3 w-5/6 rounded-md bg-skeleton" />
+                <div className="skeleton-shimmer h-3 w-2/3 rounded-md bg-skeleton" />
               </div>
             )}
           </div>
@@ -223,17 +224,25 @@ function SummaryPanel({
           </p>
         )}
         {displayed && visible && (
-          <div className="mt-3">
-            <p className="break-words text-pretty text-sm leading-7">{displayed.overview}</p>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-7">
-              {displayed.keyPoints.map((point) => (
-                <li className="break-words text-pretty" key={point}>
-                  {point}
+          <div className="mt-4 space-y-3 border-t border-border/70 pt-3.5">
+            <p className="break-words text-pretty text-sm leading-7 text-foreground">
+              {displayed.overview}
+            </p>
+            <ol className="space-y-2.5 text-sm leading-7">
+              {displayed.keyPoints.map((point, index) => (
+                <li className="flex items-start gap-2.5 break-words text-pretty" key={point}>
+                  <span
+                    aria-hidden="true"
+                    className="mt-1 shrink-0 font-mono text-xs font-semibold tabular-nums text-primary"
+                  >
+                    0{index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1">{point}</span>
                 </li>
               ))}
-            </ul>
+            </ol>
             {summary && (
-              <p className="mt-3 text-pretty font-mono text-xs leading-5 text-muted-foreground">
+              <p className="pt-1 text-pretty font-mono text-xs leading-5 text-muted-foreground">
                 {kind === 'skill'
                   ? t('summaryBasisSkill')
                   : summary.basis === 'excerpt'
