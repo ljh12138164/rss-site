@@ -197,7 +197,7 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'retention-smoke-rollback' then raise; end if;
   end;
-  if (select count(*) from private.business_cron_jobs)<>137
+  if (select count(*) from private.business_cron_jobs)<>138
     or exists (select 1 from private.business_cron_jobs where verified)
     or exists (select 1 from cron.job where jobname like 'rss-site-%'
       and jobname not in ('rss-site-cron-history-cleanup','rss-site-cron-pending') and active)
@@ -304,8 +304,8 @@ docker exec "$WEB" bun apps/web/scripts/render-cron-sql.mjs |
 docker exec -i "$RESTORE" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
   if current_setting('cron.launch_active_jobs')<>'off'
-    or (select count(*) from private.business_cron_jobs)<>137
-    or (select count(*) from cron.job)<>139
+    or (select count(*) from private.business_cron_jobs)<>138
+    or (select count(*) from cron.job)<>140
     or has_table_privilege('rss_site_app','private.business_cron_settings','select')
     or has_function_privilege('rss_site_app','private.dispatch_business_job(text,integer)','execute')
     or has_function_privilege('rss_site_app','private.activate_business_jobs(jsonb)','execute')
