@@ -1,6 +1,6 @@
 # PostgreSQL deployment
 
-The root `compose.yaml` manages `web`, `redis`, and `postgres`. PostgreSQL uses `rss-site-postgres:18-cron-v1`, built from `postgres:18-alpine` with pinned pg_cron and pg_net extensions, an internal network shared with `web`, and the external volume `rss-site-postgres18-data`. The database image reference is independent of the application commit; a rebuilt database image or changed configuration can recreate PostgreSQL during a release. Port 5432 is not published.
+The root `compose.yaml` manages `web`, `redis`, and `postgres`. PostgreSQL uses `rss-site-postgres:18-cron-v1`, built from `postgres:18-alpine` with pinned pg_cron, pg_net, and pgvector extensions, an internal network shared with `web`, and the external volume `rss-site-postgres18-data`. The database image reference is independent of the application commit; a rebuilt database image or changed configuration can recreate PostgreSQL during a release. Port 5432 is not published.
 
 ## Business scheduling
 

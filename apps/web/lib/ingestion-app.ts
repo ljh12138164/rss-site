@@ -8,6 +8,7 @@ import { configureApp } from '../../../server/api/src/http-app'
 import { runIngestionPipeline } from '../../../server/api/src/ingestion/pipeline'
 import { fetchMcpNews } from '../../../server/api/src/mcp/service'
 import { PostgresCronRepository } from '../../../server/api/src/setup/postgres-repository'
+import { processArticleEmbeddingBatch } from './article-embedding'
 import { getBusinessDatabase } from './business-db'
 import {
   drainPublicationOutbox,
@@ -84,6 +85,13 @@ export function ingestionApp() {
           })
         }
         return c.json(batch, batch.retries ? 503 : 200)
+      }
+      if (c.req.param('task') === 'search-embeddings') {
+        const result = await processArticleEmbeddingBatch()
+        return c.json(
+          result,
+          result.failed && !result.embedded && !result.reused && !result.touched ? 503 : 200
+        )
       }
       if (c.req.param('task') === 'retention') {
         const result = await retainBusinessData()
