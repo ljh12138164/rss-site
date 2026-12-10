@@ -2,7 +2,7 @@
 
 ## 2026-12-10 全频道文章向量化底座（pgvector）
 
-- 分支 `feat/all-channel-embeddings`，目标 `master`（基于 `origin/master` `daf93c2`），见 [开发记录](docs/development/all-channel-embeddings.md)。已为 PostgreSQL 18 镜像集成 `pgvector v0.8.7`、新增 `041-article-search-embeddings.sql` 迁移（`private.article_embeddings` `halfvec(1024)` + HNSW 索引、`private.news_event_excerpt` 执行授权与任务白名单）及 `/cron/maintenance/search-embeddings`（每 2 分钟从新到旧补齐全频道向量、复用 `news` 磁盘向量缓存）。本地 `pnpm lint`、`pnpm check-types`、`pnpm test`（`9 + 131 + 296` passed / `25` skipped）、Web 生产构建、`test-release-packaging.py`（`8/8`）及 Docker PG18 迁移重放冒烟均已通过；已验证，PR 待审。
+- 分支 `feat/all-channel-embeddings`，目标 `master`（基于 `origin/master` `daf93c2`），见 [开发记录](docs/development/all-channel-embeddings.md) 与 [PR #163](https://github.com/ljh12138164/rss-site/pull/163)。已为 PostgreSQL 18 镜像集成 `pgvector v0.8.7`、新增 `041-article-search-embeddings.sql` 迁移（`private.article_embeddings` `halfvec(1024)` + HNSW 索引、`private.news_event_excerpt` 执行授权与任务白名单）及 `/cron/maintenance/search-embeddings`（每 2 分钟从新到旧补齐全频道向量、复用 `news` 磁盘向量缓存）。本地 `pnpm lint`、`pnpm check-types`、`pnpm test`（`9 + 131 + 296` passed / `25` skipped）、Web 生产构建、`test-release-packaging.py`（`8/8`）及 Docker PG18 迁移重放冒烟均已通过；已验证，PR 待审。
 
 ## 2026-12-09 全站 UI 视觉重塑与 GSAP 动效编排
 
