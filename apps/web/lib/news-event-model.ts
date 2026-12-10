@@ -36,41 +36,71 @@ async function request(path: string, payload: object, signal: AbortSignal) {
   return response.json()
 }
 
-export async function embedNews(input: NewsInput, signal: AbortSignal) {
-  const text = `${input.title}\n${input.excerpt}`
+interface EmbeddingItem {
+  index?: unknown
+  embedding?: unknown
+}
+
+function normalizeEmbeddingVector(raw: unknown) {
+  if (!Array.isArray(raw) || raw.length !== 1024 || !raw.every(Number.isFinite)) {
+    throw new Error('invalid news embedding')
+  }
+  const norm = Math.hypot(...raw)
+  if (!norm || !Number.isFinite(norm)) throw new Error('invalid news embedding norm')
+  return Float32Array.from(raw, (v) => v / norm)
+}
+
+export async function embedTexts(texts: string[], signal: AbortSignal, feature = 'news-embed') {
+  if (!texts.length) return []
   return traceLlmCall(
     {
-      name: 'news.embed',
+      name: feature.replaceAll('-', '.'),
       kind: 'EMBEDDING',
       model: 'openpick-embed',
       provider: 'openai',
-      feature: 'news-embed',
+      feature,
       target: 'mac-local',
-      input: text
+      input: texts.length === 1 ? texts[0] : JSON.stringify(texts),
+      metadata: { count: texts.length }
     },
     async (ctx) => {
-      const result = await request(
+      const result = (await request(
         'embeddings',
         {
           model: 'openpick-embed',
-          input: [text]
+          input: texts
         },
         signal
-      )
-      const raw = result?.data?.[0]?.embedding
-      if (!Array.isArray(raw) || raw.length !== 1024 || !raw.every(Number.isFinite)) {
+      )) as {
+        data?: EmbeddingItem[]
+        usage?: { prompt_tokens?: number; total_tokens?: number }
+      }
+      const items = result?.data
+      if (!Array.isArray(items) || items.length !== texts.length) {
         throw new Error('invalid news embedding')
       }
-      const norm = Math.hypot(...raw)
-      if (!norm || !Number.isFinite(norm)) throw new Error('invalid news embedding norm')
-      ctx.setOutput(`dim=${raw.length}`)
+      const ordered = items
+        .map((item, position) => ({
+          item,
+          order:
+            typeof item?.index === 'number' && Number.isInteger(item.index) ? item.index : position
+        }))
+        .sort((a, b) => a.order - b.order)
+        .map((entry) => entry.item)
+      const vectors = ordered.map((item) => normalizeEmbeddingVector(item?.embedding))
+      ctx.setOutput(`count=${vectors.length} dim=1024`)
       ctx.setTokens({
         prompt: result?.usage?.prompt_tokens,
         total: result?.usage?.total_tokens
       })
-      return Float32Array.from(raw, (v) => v / norm)
+      return vectors
     }
   )
+}
+
+export async function embedNews(input: NewsInput, signal: AbortSignal) {
+  const [unit] = await embedTexts([`${input.title}\n${input.excerpt}`], signal)
+  return unit
 }
 
 type Entry = { id: string; version: string; unit: Float32Array }

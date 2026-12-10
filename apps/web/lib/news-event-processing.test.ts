@@ -12,7 +12,7 @@ vi.mock('./business-db', () => ({
   getBusinessDatabase: () => ({ client: state.client })
 }))
 
-import { decideNews, summarizeNews } from './news-event-model'
+import { decideNews, embedNews, embedTexts, summarizeNews } from './news-event-model'
 import { processNewsEventBatch } from './news-event-processing'
 
 function createFakeSql(options: { onReplay?: () => void }) {
@@ -389,5 +389,40 @@ describe('news-event batch budget and structured JSON requests', () => {
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
+  })
+
+  it('validates batch embedding lengths in embedTexts and preserves embedNews normalization', async () => {
+    const rawVec = (a: number, b: number) => {
+      const arr = Array<number>(1024).fill(0)
+      arr[0] = a
+      arr[1] = b
+      return arr
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ data: [{ index: 0, embedding: rawVec(3, 4) }] }))
+        .mockResolvedValueOnce(Response.json({ data: [{ index: 0, embedding: rawVec(0, 5) }] }))
+    )
+
+    await expect(
+      embedTexts(['first', 'second'], AbortSignal.timeout(5_000), 'search-embed')
+    ).rejects.toThrow('invalid news embedding')
+
+    const single = await embedNews(
+      {
+        id: 'news-1',
+        version: '1',
+        title: 'Headline',
+        excerpt: 'Body',
+        url: 'https://example.com',
+        reported_at: '2026-12-10T00:00:00Z'
+      },
+      AbortSignal.timeout(5_000)
+    )
+    expect(single).toHaveLength(1024)
+    expect(single[0]).toBe(0)
+    expect(single[1]).toBeCloseTo(1)
   })
 })

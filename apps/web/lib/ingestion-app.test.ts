@@ -1,19 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ingestionApp } from './ingestion-app'
 
-const { verify, ingest, retainBusinessData, invalidateListCaches, publishContent, revalidateTag } =
-  vi.hoisted(() => ({
-    verify: vi.fn(),
-    ingest: vi.fn(),
-    retainBusinessData: vi.fn(),
-    invalidateListCaches: vi.fn(),
-    publishContent: vi.fn(),
-    revalidateTag: vi.fn()
-  }))
+const {
+  verify,
+  ingest,
+  retainBusinessData,
+  processArticleEmbeddingBatch,
+  invalidateListCaches,
+  publishContent,
+  revalidateTag
+} = vi.hoisted(() => ({
+  verify: vi.fn(),
+  ingest: vi.fn(),
+  retainBusinessData: vi.fn(),
+  processArticleEmbeddingBatch: vi.fn(),
+  invalidateListCaches: vi.fn(),
+  publishContent: vi.fn(),
+  revalidateTag: vi.fn()
+}))
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag }))
 vi.mock('next/server', () => ({ after: (fn: () => void) => void fn() }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: {}, db: {} }) }))
+vi.mock('./article-embedding', () => ({ processArticleEmbeddingBatch }))
 vi.mock('../../../server/api/src/ingestion/pipeline', () => ({ runIngestionPipeline: ingest }))
 vi.mock('./business-maintenance', () => ({
   drainPublicationOutbox: vi.fn(),
@@ -42,6 +51,37 @@ describe('production ingestion acceptance endpoint', () => {
       method: 'POST'
     })
     expect(response.status).toBe(401)
+  })
+  it('runs search-embeddings maintenance with auth and returns 503 only when zero progress succeeds', async () => {
+    const unauthorized = await ingestionApp().request('/cron/maintenance/search-embeddings', {
+      method: 'POST'
+    })
+    expect(unauthorized.status).toBe(401)
+
+    processArticleEmbeddingBatch.mockResolvedValueOnce({
+      embedded: 10,
+      reused: 2,
+      touched: 0,
+      failed: 0
+    })
+    const ok = await ingestionApp().request('/cron/maintenance/search-embeddings', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-cron' }
+    })
+    expect(ok.status).toBe(200)
+    expect(await ok.json()).toEqual({ embedded: 10, reused: 2, touched: 0, failed: 0 })
+
+    processArticleEmbeddingBatch.mockResolvedValueOnce({
+      embedded: 0,
+      reused: 0,
+      touched: 0,
+      failed: 5
+    })
+    const failed = await ingestionApp().request('/cron/maintenance/search-embeddings', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-cron' }
+    })
+    expect(failed.status).toBe(503)
   })
   it('requires a service token for retention and triggers coalesced sitemap/list refresh', async () => {
     const unauthorized = await ingestionApp().request('/cron/maintenance/retention', {

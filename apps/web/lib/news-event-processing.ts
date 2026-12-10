@@ -39,7 +39,7 @@ function evictExpiredMemoryVectors() {
 
 // Vector files are created on the runtime volume and must not enter Next.js build traces.
 const cacheDir = () => process.env.NEWS_EVENT_CACHE_DIR || '/app/data/news-event-vectors'
-async function readVector(key: string) {
+export async function readVector(key: string) {
   try {
     const bytes = await readFile(
       /*turbopackIgnore: true*/ join(/*turbopackIgnore: true*/ cacheDir(), key)
@@ -49,7 +49,7 @@ async function readVector(key: string) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
   }
 }
-function vectorCacheKey(row: Pick<NewsInput, 'title' | 'excerpt'>) {
+export function vectorCacheKey(row: Pick<NewsInput, 'title' | 'excerpt'>) {
   return createHash('sha256')
     .update(JSON.stringify(['openpick-embed:v1', row.title, row.excerpt]))
     .digest('hex')
