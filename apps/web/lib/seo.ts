@@ -4,8 +4,9 @@ import { optionalCanonical } from './site-url'
 
 export const SITE_NAME = '今日热点'
 export const SITE_ALTERNATE_NAME = 'AI 热榜'
+export const SITE_HOME_TITLE = '今日热点（AI热榜）- 全球AI科技、财经热点与每日早报'
 export const SITE_DESCRIPTION =
-  '今日热点汇集 AI 官方更新、科技报道、国内新闻、财经动态和游戏资讯。按栏目与来源浏览，查看每日精选、报道时间和可核对的原文链接。'
+  '今日热点（AI 热榜）汇集 AI 官方动态、科技开发、国内新闻、财经快讯、游戏资讯、GitHub 开源排行与每日早报摘要，按栏目与信源实时追踪并提供可核对的原文链接。'
 export const SITE_AUTHOR_NAME = 'LJH'
 export const SITE_AUTHOR_URL = 'https://blog.ljhboard.cn/'
 export const SITE_REPOSITORY_URL = 'https://github.com/ljh12138164/rss-site'
@@ -61,6 +62,47 @@ export function toMetaDescription(value: string | null | undefined, limit = 160)
   return `${candidate.slice(0, end).trimEnd()}…`
 }
 
+export function halfWidthLength(value: string) {
+  let width = 0
+  for (const ch of value) {
+    const code = ch.codePointAt(0) ?? 0
+    width += code > 0x7f && ch !== '·' && ch !== '—' && ch !== '–' ? 2 : 1
+  }
+  return width
+}
+
+export function toMetaTitle(value: string, maxHalfWidth = 49) {
+  const normalized = value.replace(/\s+/g, ' ').trim()
+  if (halfWidthLength(normalized) <= maxHalfWidth) return normalized
+
+  const ellipsis = '…'
+  const budget = Math.max(8, maxHalfWidth - halfWidthLength(ellipsis))
+  let width = 0
+  let cutIndex = 0
+  for (const ch of normalized) {
+    const chWidth = halfWidthLength(ch)
+    if (width + chWidth > budget) break
+    width += chWidth
+    cutIndex += ch.length
+  }
+
+  const candidate = normalized.slice(0, cutIndex).trimEnd()
+  const clauseEnd = Math.max(
+    candidate.lastIndexOf(' · '),
+    candidate.lastIndexOf('：'),
+    candidate.lastIndexOf(': '),
+    candidate.lastIndexOf('，'),
+    candidate.lastIndexOf(', '),
+    candidate.lastIndexOf('、'),
+    candidate.lastIndexOf(' ')
+  )
+  const trimmed =
+    clauseEnd >= Math.floor(candidate.length * 0.6)
+      ? candidate.slice(0, clauseEnd).trimEnd()
+      : candidate
+  return `${trimmed}${ellipsis}`
+}
+
 export function createPageMetadata({
   title,
   description,
@@ -68,7 +110,8 @@ export function createPageMetadata({
   type = 'website',
   publishedTime,
   modifiedTime,
-  image
+  image,
+  absoluteTitle = false
 }: {
   title: string
   description: string
@@ -77,14 +120,17 @@ export function createPageMetadata({
   publishedTime?: string
   modifiedTime?: string
   image?: string
+  absoluteTitle?: boolean
 }): Metadata {
   const canonical = optionalCanonical(path)
+  const metaTitle = toMetaTitle(title, absoluteTitle ? 60 : 49)
+  const metaDescription = toMetaDescription(description) ?? SITE_DESCRIPTION
   const openGraph =
     type === 'article'
       ? {
           type,
-          title,
-          description,
+          title: metaTitle,
+          description: metaDescription,
           url: canonical,
           siteName: SITE_NAME,
           locale: 'zh_CN',
@@ -93,21 +139,26 @@ export function createPageMetadata({
         }
       : {
           type,
-          title,
-          description,
+          title: metaTitle,
+          description: metaDescription,
           url: canonical,
           siteName: SITE_NAME,
           locale: 'zh_CN'
         }
 
   return {
-    title,
-    description,
+    title: absoluteTitle ? { absolute: metaTitle } : metaTitle,
+    description: metaDescription,
     alternates: { canonical },
     openGraph: { ...openGraph, ...(image ? { images: [image] } : {}) },
     twitter: image
-      ? { card: 'summary_large_image', title, description, images: [image] }
-      : { card: 'summary', title, description }
+      ? {
+          card: 'summary_large_image',
+          title: metaTitle,
+          description: metaDescription,
+          images: [image]
+        }
+      : { card: 'summary', title: metaTitle, description: metaDescription }
   }
 }
 

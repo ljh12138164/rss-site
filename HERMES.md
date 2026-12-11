@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-11 修复全频道向量化写入超时、收紧 60 天窗口并协同优化全站 SEO/GEO
+
+- 分支 `feat/fix-search-embeddings-timeout`，目标 `master`（基于 `origin/master` `4beca9b`），见 [开发记录](docs/development/fix-search-embeddings-timeout.md)。针对生产库 `statement_timeout` 超时与 1.68 GB 小内存 ECS 边界，已完成：`042` 迁移补充队头覆盖索引与 `article_embedding_worker_lease` 租约锁；将向量计算与保留窗口收紧至 60 天、upsert 拆分为 8 条/事务并放宽局部事务超时至 30s；微调 `compose.yaml` Postgres 至 `96MB` `shared_buffers` / `384m` 上限；同 PR 同步完成全站 SEO/GEO 优化（将跨站链接文本从 `OpenPick` 更新为 `软架 SoftRack` / `SoftRack`，在 [seo.ts](apps/web/lib/seo.ts) 增加半角标题宽度截断与摘要规整，并重构首页及 `/ai`、`/technology`、`/games`、`/finance`、`/news`、`/social`、`/daily`、`/github`、`/leaderboard`、`/skills`、`/about` 元数据）。
+
 ## 2026-12-10 全频道文章向量化底座（pgvector）
 
 - 分支 `feat/all-channel-embeddings`，目标 `master`（基于 `origin/master` `daf93c2`），见 [开发记录](docs/development/all-channel-embeddings.md) 与 [PR #163](https://github.com/ljh12138164/rss-site/pull/163)。已为 PostgreSQL 18 镜像集成 `pgvector v0.8.7`、新增 `041-article-search-embeddings.sql` 迁移（`private.article_embeddings` `halfvec(1024)` + HNSW 索引、`private.news_event_excerpt` 执行授权与任务白名单）及 `/cron/maintenance/search-embeddings`（每 2 分钟从新到旧补齐全频道向量、复用 `news` 磁盘向量缓存）。本地 `pnpm lint`、`pnpm check-types`、`pnpm test`（`9 + 131 + 296` passed / `25` skipped）、Web 生产构建、`test-release-packaging.py`（`8/8`）及 Docker PG18 迁移重放冒烟均已通过；已验证，PR 待审。

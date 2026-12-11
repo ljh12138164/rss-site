@@ -7,8 +7,9 @@ import { newsSources } from '../../lib/technology-sources'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: '国内新闻',
-  description: '新华社、央视、中新网、澎湃、界面和百度的新闻与热榜。',
+  title: '国内要闻与实时热点新闻',
+  description:
+    '汇集新华社、央视新闻、中新网、澎湃新闻、界面新闻与百度热搜的权威媒体报道与社会热点，附事件时间线与原文出处。',
   path: '/news'
 })
 

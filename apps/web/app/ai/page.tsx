@@ -5,14 +5,14 @@ import { SectionOverview } from '../../components/section-overview'
 import { TranslatedText } from '../../components/site-language'
 import type { AiFeeds } from '../../lib/hot-feed'
 import { createPageMetadata } from '../../lib/seo'
-import { AI_DESCRIPTION } from '../../lib/source-page-text'
 import { aiSources } from '../../lib/technology-sources'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: 'AI 最新动态',
-  description: AI_DESCRIPTION,
+  title: 'AI 最新动态与大模型前沿资讯',
+  description:
+    '汇集 OpenAI、Anthropic、Google DeepMind、Hugging Face 与机器之心等 AI 官方博客、大模型发布与前沿研究动态。',
   path: '/ai'
 })
 

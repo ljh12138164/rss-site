@@ -6,8 +6,9 @@ import { createPageMetadata } from '../../lib/seo'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: 'GitHub 中文开源排行',
-  description: 'GitHub Trending 中文项目周榜，查看项目作者、语言、Stars 与 Forks。',
+  title: 'GitHub 中文开源项目周榜',
+  description:
+    '每日更新的 GitHub Trending 中文开源项目榜单，查看仓库中文简介、编程语言、Stars 增长与 Forks 趋势。',
   path: '/github'
 })
 

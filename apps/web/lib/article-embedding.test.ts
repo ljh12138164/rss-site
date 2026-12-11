@@ -21,8 +21,11 @@ function unitVectorBytes(firstValue = 3, secondValue = 4) {
   return Buffer.from(arr.buffer)
 }
 
-function createFakeSql(batches: unknown[][]) {
+function createFakeSql(batches: unknown[][], leaseAcquired = true) {
   let selectCalls = 0
+  const selectQueries: string[] = []
+  const txTimeouts: string[] = []
+  let leaseReleased = false
   const touchedPayloads: string[][] = []
   const upsertPayloads: Array<
     Array<{ article_id: string; content_hash: string; embedding: string }>
@@ -30,7 +33,19 @@ function createFakeSql(batches: unknown[][]) {
 
   const run = async (strings: TemplateStringsArray, values: unknown[]) => {
     const query = strings.join(' ').replace(/\s+/g, ' ').trim()
+    if (query.includes('update private.article_embedding_worker_lease')) {
+      if (query.includes('returning owner')) {
+        return leaseAcquired ? [{ owner: 'lease-owner' }] : []
+      }
+      leaseReleased = true
+      return []
+    }
+    if (query.includes("set_config('statement_timeout'")) {
+      txTimeouts.push(String(values[0]))
+      return []
+    }
     if (query.includes('from public.signal_articles a left join private.article_embeddings e')) {
+      selectQueries.push(query)
       return batches[selectCalls++] ?? []
     }
     if (query.includes('update private.article_embeddings set embedded_at = now()')) {
@@ -56,15 +71,22 @@ function createFakeSql(batches: unknown[][]) {
     return []
   }
 
-  state.client = (
-    stringsOrArray: TemplateStringsArray | readonly string[],
-    ...values: unknown[]
-  ) => {
+  const exec = (stringsOrArray: TemplateStringsArray | readonly string[], ...values: unknown[]) => {
     if (!('raw' in stringsOrArray)) return stringsOrArray
     return run(stringsOrArray, values)
   }
 
-  return { touchedPayloads, upsertPayloads }
+  state.client = Object.assign(exec, {
+    begin: async (fn: (tx: typeof exec) => Promise<unknown>) => fn(exec)
+  })
+
+  return {
+    selectQueries,
+    txTimeouts,
+    touchedPayloads,
+    upsertPayloads,
+    wasLeaseReleased: () => leaseReleased
+  }
 }
 
 function makeRawVector(first = 3, second = 4) {
@@ -87,7 +109,23 @@ describe('processArticleEmbeddingBatch', () => {
     vi.unstubAllEnvs()
   })
 
-  it('touches unchanged rows, reuses cached disk vectors, and embeds misses with ::halfvec(1024)', async () => {
+  it('skips processing when another worker holds the lease', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+    const tracker = createFakeSql([], false)
+
+    expect(await processArticleEmbeddingBatch()).toEqual({
+      embedded: 0,
+      reused: 0,
+      touched: 0,
+      failed: 0
+    })
+    expect(tracker.selectQueries).toHaveLength(0)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(tracker.wasLeaseReleased()).toBe(false)
+  })
+
+  it('filters last 60 days, touches unchanged rows, reuses cached vectors, and chunks upserts to 8 rows', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'rss-article-embed-'))
     vi.stubEnv('NEWS_EVENT_CACHE_DIR', dir)
     try {
@@ -110,61 +148,57 @@ describe('processArticleEmbeddingBatch', () => {
         .digest('hex')
       await writeFile(join(dir, cachedHash), unitVectorBytes(3, 4))
 
-      const missRowA = {
-        id: '33333333-3333-4333-8333-333333333333',
-        title: 'Tech article',
-        excerpt: null,
+      const missRows = Array.from({ length: 9 }, (_, i) => ({
+        id: `33333333-3333-4333-8333-${String(i + 1).padStart(12, '0')}`,
+        title: `Article ${i}`,
+        excerpt: i === 0 ? null : `Excerpt ${i}`,
         content_hash: null
-      }
-      const missRowB = {
-        id: '44444444-4444-4444-8444-444444444444',
-        title: 'AI article',
-        excerpt: 'AI excerpt',
-        content_hash: 'stale-hash'
-      }
+      }))
 
       const fetchSpy = vi.fn(async (_url: URL, init?: RequestInit) => {
         const body = JSON.parse(String(init?.body)) as { input: string[] }
-        expect(body.input).toEqual(['Tech article\n', 'AI article\nAI excerpt'])
+        expect(body.input).toHaveLength(9)
+        expect(body.input[0]).toBe('Article 0\n')
         return Response.json({
-          data: [
-            { index: 1, embedding: makeRawVector(0, 5) },
-            { index: 0, embedding: makeRawVector(3, 4) }
-          ]
+          data: body.input
+            .map((_, index) => ({
+              index,
+              embedding: index === 0 ? makeRawVector(3, 4) : makeRawVector(0, 5)
+            }))
+            .reverse()
         })
       })
       vi.stubGlobal('fetch', fetchSpy)
 
-      const { touchedPayloads, upsertPayloads } = createFakeSql([
-        [unchangedRow, cachedRow, missRowA, missRowB]
-      ])
+      const tracker = createFakeSql([[unchangedRow, cachedRow, ...missRows]])
 
       const result = await processArticleEmbeddingBatch()
-      expect(result).toEqual({ embedded: 2, reused: 1, touched: 1, failed: 0 })
+      expect(result).toEqual({ embedded: 9, reused: 1, touched: 1, failed: 0 })
+      expect(tracker.selectQueries[0]).toContain("interval '1 day'")
+      expect(tracker.selectQueries[0]).toContain('with pending as (')
+      expect(tracker.txTimeouts.every((timeout) => timeout === '30000')).toBe(true)
+      expect(tracker.txTimeouts.length).toBe(4)
       expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(touchedPayloads).toEqual([[unchangedRow.id]])
-      expect(upsertPayloads).toHaveLength(1)
-      expect(upsertPayloads[0]).toHaveLength(3)
-      expect(upsertPayloads[0][0]).toMatchObject({
+      expect(tracker.touchedPayloads).toEqual([[unchangedRow.id]])
+      // 1 cached + 9 embedded = 10 upserts -> chunked into 8 + 2
+      expect(tracker.upsertPayloads).toHaveLength(2)
+      expect(tracker.upsertPayloads[0]).toHaveLength(8)
+      expect(tracker.upsertPayloads[1]).toHaveLength(2)
+      expect(tracker.upsertPayloads[0][0]).toMatchObject({
         article_id: cachedRow.id,
         content_hash: cachedHash
       })
-      expect(upsertPayloads[0][1].article_id).toBe(missRowA.id)
-      const missVecA = JSON.parse(upsertPayloads[0][1].embedding) as number[]
+      const missVecA = JSON.parse(tracker.upsertPayloads[0][1].embedding) as number[]
       expect(missVecA).toHaveLength(1024)
       expect(missVecA[0]).toBeCloseTo(0.6)
       expect(missVecA[1]).toBeCloseTo(0.8)
-      expect(upsertPayloads[0][2].article_id).toBe(missRowB.id)
-      const missVecB = JSON.parse(upsertPayloads[0][2].embedding) as number[]
-      expect(missVecB).toHaveLength(1024)
-      expect(missVecB[0]).toBe(0)
-      expect(missVecB[1]).toBeCloseTo(1)
+      expect(tracker.wasLeaseReleased()).toBe(true)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  it('records failed items and stops looping when embedTexts throws while keeping reused/touched writes', async () => {
+  it('records failed items, stops looping, and still writes reused/touched rows + releases lease', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'rss-article-embed-fail-'))
     vi.stubEnv('NEWS_EVENT_CACHE_DIR', dir)
     try {
@@ -189,14 +223,15 @@ describe('processArticleEmbeddingBatch', () => {
       const fetchSpy = vi.fn(async () => new Response('down', { status: 503 }))
       vi.stubGlobal('fetch', fetchSpy)
 
-      const { upsertPayloads } = createFakeSql([[cachedRow, ...missRows], [cachedRow]])
+      const tracker = createFakeSql([[cachedRow, ...missRows], [cachedRow]])
 
       const result = await processArticleEmbeddingBatch()
       expect(result).toEqual({ embedded: 0, reused: 1, touched: 0, failed: 31 })
       expect(fetchSpy).toHaveBeenCalledTimes(1)
-      expect(upsertPayloads).toHaveLength(1)
-      expect(upsertPayloads[0]).toHaveLength(1)
-      expect(upsertPayloads[0][0].article_id).toBe(cachedRow.id)
+      expect(tracker.upsertPayloads).toHaveLength(1)
+      expect(tracker.upsertPayloads[0]).toHaveLength(1)
+      expect(tracker.upsertPayloads[0][0].article_id).toBe(cachedRow.id)
+      expect(tracker.wasLeaseReleased()).toBe(true)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

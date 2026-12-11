@@ -8,8 +8,9 @@ import { createPageMetadata } from '../../lib/seo'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: '热门 Skills',
-  description: '查看 skills.sh 当前最热门和增长最快的 Agent Skills。',
+  title: '热门 AI Agent Skills 精选排行',
+  description:
+    '聚合 skills.sh 当前最热门与增长最快的 AI Agent Skills，查看技能文档、安装命令与 GitHub 原始仓库。',
   path: '/skills'
 })
 
