@@ -7,8 +7,9 @@ import { socialSources } from '../../lib/technology-sources'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: '社交热点',
-  description: '来自哔哩哔哩、知乎、酷安、虎扑、少数派和今日头条的公开热门内容。',
+  title: '社交平台热榜与社区热议',
+  description:
+    '汇集哔哩哔哩、知乎、酷安、虎扑、少数派与今日头条的实时热搜榜单与热门话题，一站掌握社交平台讨论风向。',
   path: '/social'
 })
 

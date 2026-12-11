@@ -6,7 +6,13 @@ import { QueryProvider } from '../components/query-provider'
 import { ReactAriaProvider } from '../components/react-aria-provider'
 import { ServiceWorker } from '../components/service-worker'
 import { ThemeProvider } from '../components/theme-provider'
-import { SITE_AUTHOR_NAME, SITE_AUTHOR_URL, SITE_DESCRIPTION, SITE_NAME } from '../lib/seo'
+import {
+  SITE_AUTHOR_NAME,
+  SITE_AUTHOR_URL,
+  SITE_DESCRIPTION,
+  SITE_HOME_TITLE,
+  SITE_NAME
+} from '../lib/seo'
 import { optionalCanonical } from '../lib/site-url'
 import './globals.css'
 
@@ -16,7 +22,7 @@ export const metadata: Metadata = {
   ...(homepage ? { metadataBase: new URL(homepage) } : {}),
   applicationName: SITE_NAME,
   title: {
-    default: '今日热点 - AI、科技、新闻、财经与游戏热榜',
+    default: SITE_HOME_TITLE,
     template: '%s · 今日热点'
   },
   description: SITE_DESCRIPTION,

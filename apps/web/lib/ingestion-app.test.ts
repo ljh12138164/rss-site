@@ -98,6 +98,7 @@ describe('production ingestion acceptance endpoint', () => {
         skillDetails: 1,
         tombstones: 5,
         deadOutbox: 0,
+        articleEmbeddings: 2,
         withdrawnNewsInputs: 3,
         newsEventVectors: 12,
         newsEventInputs: 4,

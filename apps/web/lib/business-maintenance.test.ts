@@ -142,6 +142,7 @@ describe('unified business retention', () => {
       deletedInputs: 6,
       evictedIds: ['evict-1']
     })
+    txQuery.mockResolvedValueOnce([{ article_id: 'embed-1' }, { article_id: 'embed-2' }])
     pruneDisk.mockResolvedValueOnce({ deletedFiles: 3 })
 
     const result = await retainBusinessData()
@@ -155,6 +156,7 @@ describe('unified business retention', () => {
         skillDetails: 1,
         tombstones: 1,
         deadOutbox: 1,
+        articleEmbeddings: 2,
         withdrawnNewsInputs: 4,
         newsEventVectors: 5,
         newsEventInputs: 6,
@@ -167,6 +169,9 @@ describe('unified business retention', () => {
       statements.some((sql) => sql.includes("set_config('app.retention_cleanup', 'on', true)"))
     ).toBe(true)
     expect(statements.some((sql) => sql.includes('auto_article_id'))).toBe(true)
+    expect(statements.some((sql) => sql.includes('delete from private.article_embeddings'))).toBe(
+      true
+    )
     expect(pruneDb).toHaveBeenCalledWith(txQuery)
     expect(pruneDisk).toHaveBeenCalledWith(['evict-1'])
   })

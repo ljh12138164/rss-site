@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GET as getLlmsTxt } from '../app/llms.txt/route'
 import { GET as getLlmsFullTxt } from '../app/llms-full.txt/route'
 import manifest from '../app/manifest'
+import enMessages from '../messages/en.json'
+import zhMessages from '../messages/zh-CN.json'
 import { formatDailyBriefingText } from './daily-share'
 import { buildLeaderboardFaqItems, type ModelLeaderboardItem } from './leaderboard'
 import {
@@ -10,7 +12,12 @@ import {
   createHomepageStructuredData,
   createLeaderboardStructuredData,
   createModelDetailStructuredData,
-  createSkillStructuredData
+  createPageMetadata,
+  createSkillStructuredData,
+  halfWidthLength,
+  SITE_HOME_TITLE,
+  SITE_NAME,
+  toMetaTitle
 } from './seo'
 
 afterEach(() => {
@@ -30,14 +37,37 @@ const sampleModel: ModelLeaderboardItem = {
 }
 
 describe('SEO/GEO structured data, llms.txt, manifest, and daily share formatting', () => {
-  it('omits hidden FAQPage on homepage and includes OpenPick in sameAs', () => {
+  it('omits hidden FAQPage on homepage and includes SoftRack in sameAs and nav labels', () => {
     const data = createHomepageStructuredData('https://news.ljhboard.cn/', '2026-11-28T08:00:00Z')
     const types = data['@graph'].map((node) => node['@type'])
     expect(types).not.toContain('FAQPage')
     const org = data['@graph'].find((node) => node['@type'] === 'Organization')
     expect(org?.sameAs).toContain('https://software.ljhboard.cn/')
+    expect(zhMessages.nav.openPick).toBe('软架 SoftRack')
+    expect(enMessages.nav.openPick).toBe('SoftRack')
     const webpage = data['@graph'].find((node) => node['@type'] === 'WebPage')
     expect(webpage?.dateModified).toBe('2026-11-28T08:00:00Z')
+  })
+
+  it('keeps home and subpage titles within SERP half-width budgets', () => {
+    expect(halfWidthLength(SITE_HOME_TITLE)).toBeLessThanOrEqual(60)
+    expect(halfWidthLength(SITE_HOME_TITLE)).toBeGreaterThanOrEqual(36)
+
+    const longDynamic = toMetaTitle(
+      'Anthropic 发布下一代编码大模型并全面开放 MCP 协议集成能力，开发者社区反响热烈讨论持续升温'
+    )
+    expect(halfWidthLength(`${longDynamic} · ${SITE_NAME}`)).toBeLessThanOrEqual(60)
+    expect(longDynamic.endsWith('…')).toBe(true)
+
+    const subpage = createPageMetadata({
+      title:
+        '这是一个超长标题：用于验证动态事件页标题和描述都会被优雅截断，不会超过搜索引擎建议展示宽度限制',
+      description: '这是一个很长的摘要。'.repeat(12),
+      path: '/ai/events/sample'
+    })
+    expect(typeof subpage.title).toBe('string')
+    expect(halfWidthLength(`${String(subpage.title)} · ${SITE_NAME}`)).toBeLessThanOrEqual(60)
+    expect((subpage.description ?? '').length).toBeLessThanOrEqual(160)
   })
 
   it('builds synchronized leaderboard FAQ, Dataset, model detail, daily, and skill JSON-LD', () => {

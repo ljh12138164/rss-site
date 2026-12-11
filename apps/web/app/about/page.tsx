@@ -9,8 +9,9 @@ import {
 import { createPageMetadata } from '../../lib/seo'
 
 export const metadata = createPageMetadata({
-  title: '关于本站',
-  description: '了解 AI 热榜的内容来源、阅读方式与 RSS 订阅。',
+  title: '关于今日热点（AI 热榜）',
+  description:
+    '了解今日热点（AI 热榜）的信源收录标准、AI 日报生成机制、时间线串联与 RSS / MCP 订阅方式。',
   path: '/about'
 })
 

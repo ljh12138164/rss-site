@@ -3,9 +3,8 @@ import { getHomeHubData } from '../lib/home-hub'
 import {
   createHomepageStructuredData,
   createPageMetadata,
-  SITE_ALTERNATE_NAME,
   SITE_DESCRIPTION,
-  SITE_NAME,
+  SITE_HOME_TITLE,
   serializeStructuredData
 } from '../lib/seo'
 import { optionalCanonical } from '../lib/site-url'
@@ -14,9 +13,10 @@ export const dynamic = 'force-dynamic'
 
 export const metadata = {
   ...createPageMetadata({
-    title: `${SITE_NAME}（${SITE_ALTERNATE_NAME}）`,
+    title: SITE_HOME_TITLE,
     description: SITE_DESCRIPTION,
-    path: '/'
+    path: '/',
+    absoluteTitle: true
   }),
   alternates: optionalCanonical('/') ? { canonical: '/' } : undefined
 }

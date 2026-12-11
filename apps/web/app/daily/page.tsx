@@ -7,8 +7,9 @@ import { createPageMetadata } from '../../lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = createPageMetadata({
-  title: '每日精选与往期日报',
-  description: '每日精选 AI、科技及重要要闻摘要与原文出处。',
+  title: '每日 AI 科技早报与往期日报归档',
+  description:
+    '每日定时汇总 AI 大模型、科技工程与重要新闻精选摘要，支持按日期回溯往期日报并核对原始报道链接。',
   path: '/daily'
 })
 
