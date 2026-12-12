@@ -206,6 +206,19 @@ describe('News event timeline UX', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
   })
 
+  it('waits for pagination intent before loading the next channel page', async () => {
+    const fetcher = vi.fn(async () => Response.json({ items: [], nextCursor: null }))
+    vi.stubGlobal('fetch', fetcher)
+    await renderWithProviders(
+      <HomeArticleList section="/news" initialPage={{ items: [], nextCursor: 'next' }} />
+    )
+    expect(fetcher).not.toHaveBeenCalled()
+    const more = container.querySelector('button')
+    expect(more).not.toBeNull()
+    await act(async () => more?.click())
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
   it('collapses multiple articles belonging to the same event in HomeArticleList', async () => {
     const thepaper = findSignalSource('thepaper')
     const xinhua = findSignalSource('xinhua')

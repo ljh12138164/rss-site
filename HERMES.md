@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-12 频道切换与列表请求
+
+- [feat/channel-navigation](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fchannel-navigation) → master。待审阅合并，发布后复测六个频道的切换与滚动加载。见[开发记录](docs/development/channel-navigation.md)。
+
 ## 2026-12-12 侧栏备案入口
 
 - [feat/sidebar-icp](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fsidebar-icp) → master。侧栏和移动菜单改用主站备案链接，待审阅发布。见[开发记录](docs/development/sidebar-icp.md)。

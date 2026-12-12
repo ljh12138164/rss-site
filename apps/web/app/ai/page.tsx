@@ -1,5 +1,5 @@
 import { ArrowRight, Cpu } from 'lucide-react'
-import Link from 'next/link'
+import { HoverPrefetchLink } from '../../components/hover-prefetch-link'
 import { PaginatedArticleFeed } from '../../components/paginated-article-feed'
 import { SectionOverview } from '../../components/section-overview'
 import { TranslatedText } from '../../components/site-language'
@@ -29,13 +29,13 @@ export function LeaderboardBanner() {
           <TranslatedText id="sourcePage.aiLeaderboardBanner" />
         </span>
       </div>
-      <Link
+      <HoverPrefetchLink
         href="/leaderboard"
         className="inline-flex items-center gap-1 font-mono text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <TranslatedText id="sourcePage.viewRankings" />
         <ArrowRight className="size-3.5" aria-hidden="true" />
-      </Link>
+      </HoverPrefetchLink>
     </div>
   )
 }

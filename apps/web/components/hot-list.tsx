@@ -1,5 +1,4 @@
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
-import Link from 'next/link'
 import { articleSource, createArticlePath } from '../lib/article-route'
 import type { HotItem } from '../lib/hot-feed'
 import type { HomeArticleNewsEvent } from '../lib/news-event-repository'
@@ -8,6 +7,7 @@ import { findSignalSource, type SignalSource } from '../lib/technology-sources'
 import { ArticleBookmarkButton } from './article-bookmark-button'
 import { CoverImage } from './cover-image'
 import { GitHubRepositoryRow } from './github-repository-row'
+import { HoverPrefetchLink } from './hover-prefetch-link'
 import { formatNewsEventDate } from './news-event-timeline'
 import { NewsEventTimelineTrigger } from './news-event-timeline-modal'
 import { FormattedDate } from './site-language'
@@ -76,7 +76,7 @@ export function HotList({
             : null
         const isInternal = Boolean(internalHref)
         const href = internalHref ?? item.url
-        const LinkComponent = isInternal ? Link : 'a'
+        const LinkComponent = isInternal ? HoverPrefetchLink : 'a'
         const outboundProps = isInternal
           ? {}
           : { target: '_blank', rel: 'noreferrer noopener external', 'data-outbound': '' }
@@ -85,7 +85,7 @@ export function HotList({
         if (item.newsEvent) {
           const event = item.newsEvent
           const destination = resolveLatestEventDestination(event, href)
-          const EventLinkComponent = destination.isInternal ? Link : 'a'
+          const EventLinkComponent = destination.isInternal ? HoverPrefetchLink : 'a'
           const eventOutboundProps = destination.isInternal
             ? {}
             : { target: '_blank', rel: 'noreferrer noopener external', 'data-outbound': '' }
@@ -250,14 +250,14 @@ export function HotList({
                     label={`查看全部 ${event.nodeCount} 条进展`}
                   />
                   {platform && (
-                    <Link
+                    <HoverPrefetchLink
                       href={`${item.section ?? returnTo}/${platform.id}`}
                       aria-label={`浏览 ${platform.name}`}
                       className="inline-flex min-h-8 max-w-full items-center gap-1.5 font-sans hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <SourceIcon className="size-3.5 shrink-0" source={platform} />
                       <span className="truncate font-medium">{platform.shortName}</span>
-                    </Link>
+                    </HoverPrefetchLink>
                   )}
                   {latestDate ? (
                     <time
@@ -327,14 +327,14 @@ export function HotList({
 
                   <div className="mt-2.5 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs text-muted-foreground">
                     {platform && (
-                      <Link
+                      <HoverPrefetchLink
                         href={`${item.section ?? returnTo}/${platform.id}`}
                         aria-label={`浏览 ${platform.name}`}
                         className="inline-flex min-h-8 max-w-full items-center gap-1.5 font-sans hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <SourceIcon className="size-3.5 shrink-0" source={platform} />
                         <span className="truncate font-medium">{platform.shortName}</span>
-                      </Link>
+                      </HoverPrefetchLink>
                     )}
                     {item.author ? <span className="max-w-28 truncate">{item.author}</span> : null}
                     {item.publishedAt ? (
