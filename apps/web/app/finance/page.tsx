@@ -7,9 +7,9 @@ import { financeSources } from '../../lib/technology-sources'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: '财经快讯与宏观市场热点',
+  title: '实时财经快讯与宏观市场要闻',
   description:
-    '聚合华尔街见闻、财联社、金十数据、第一财经与证券时报的实时财经快讯、市场解读与宏观政策动向。',
+    '按时间查看财联社、金十数据与华尔街见闻的市场快讯，追踪宏观政策、公司公告和行业动态，并可回到报道原文核对细节。',
   path: '/finance'
 })
 

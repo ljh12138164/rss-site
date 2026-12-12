@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const report = await getDailyReport(date)
   if (!report) notFound()
   return createPageMetadata({
-    title: `${date} 日报 · ${report.title}`,
+    title: `${date} AI 科技早报 · ${report.title}`,
     description: toMetaDescription(report.content.overview.text) ?? report.title,
     path: `/daily/${date}`,
     type: 'article',

@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-12 新闻站抓取稳定性与分片查询优化
+
+- feat/crawl-resilience → master，本地验证通过。待 CI 与审阅后按[验收清单](docs/roadmaps/crawl-resilience.md)核对生产发布。见[开发记录](docs/development/crawl-resilience.md)。
+
 ## 2026-12-12 ECS 读盘减负
 
 - [PR #165](https://github.com/ljh12138164/rss-site/pull/165)（feat/reduce-ecs-io → master）已提交。向量缺失检查改为每批 512 条、跨批续跑，错峰调度并降低图片和探针开销。本地类型、测试和数据库验证通过。待 CI 与审阅后低峰发布，按[验收清单](docs/roadmaps/reduce-ecs-io.md)复核积压、换页和健康接口。见[开发记录](docs/development/reduce-ecs-io.md)。

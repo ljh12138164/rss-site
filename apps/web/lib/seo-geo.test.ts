@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GET as getLlmsTxt } from '../app/llms.txt/route'
 import { GET as getLlmsFullTxt } from '../app/llms-full.txt/route'
 import manifest from '../app/manifest'
-import enMessages from '../messages/en.json'
-import zhMessages from '../messages/zh-CN.json'
 import { formatDailyBriefingText } from './daily-share'
 import { buildLeaderboardFaqItems, type ModelLeaderboardItem } from './leaderboard'
 import {
@@ -37,14 +35,12 @@ const sampleModel: ModelLeaderboardItem = {
 }
 
 describe('SEO/GEO structured data, llms.txt, manifest, and daily share formatting', () => {
-  it('omits hidden FAQPage on homepage and includes SoftRack in sameAs and nav labels', () => {
+  it('omits hidden FAQPage on homepage and keeps the software site out of sameAs', () => {
     const data = createHomepageStructuredData('https://news.ljhboard.cn/', '2026-11-28T08:00:00Z')
     const types = data['@graph'].map((node) => node['@type'])
     expect(types).not.toContain('FAQPage')
     const org = data['@graph'].find((node) => node['@type'] === 'Organization')
-    expect(org?.sameAs).toContain('https://software.ljhboard.cn/')
-    expect(zhMessages.nav.openPick).toBe('软架 SoftRack')
-    expect(enMessages.nav.openPick).toBe('SoftRack')
+    expect(org?.sameAs).not.toContain('https://software.ljhboard.cn/')
     const webpage = data['@graph'].find((node) => node['@type'] === 'WebPage')
     expect(webpage?.dateModified).toBe('2026-11-28T08:00:00Z')
   })

@@ -68,6 +68,31 @@ esac
             pulled = (root / 'pulled-images').read_text().splitlines() if (root / 'pulled-images').exists() else []
             return result.returncode, images, pulled
 
+    def test_cache_installer_is_idempotent_and_restores_failed_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            ext = root / 'extension/news.ljhboard.cn'
+            ext.mkdir(parents=True)
+            (root / 'news.ljhboard.cn.conf').write_text(f'include {ext}/*.conf;')
+            nginx = root / 'nginx'
+            nginx.write_text('#!/bin/sh\necho "$*" >> calls\ntest ! -e fail\n')
+            nginx.chmod(0o755)
+            script = (ROOT / 'deploy/server/deploy-rss-site').read_text()
+            for path in ['/opt/stacks/rss-site', '/www/server/panel/vhost/nginx', '/run/lock']:
+                script = script.replace(path, str(root))
+            script = script.replace('/www/server/nginx/sbin/nginx', str(nginx))
+            command = ['bash', '-c', script, 'deploy-rss-site', '--sync-news-cache']
+            for _ in range(2):
+                subprocess.run(command, cwd=root, check=True)
+            self.assertEqual((root / 'calls').read_text().splitlines(), ['-t', '-s reload'])
+            self.assertIn('proxy_cache news_public;', (ext / 'news-cache.inc').read_text())
+            (root / 'fail').touch()
+            (ext / 'news-cache.inc').write_text('old')
+            (ext / 'news-cache.conf').unlink()
+            self.assertNotEqual(subprocess.run(command, cwd=root).returncode, 0)
+            self.assertEqual((ext / 'news-cache.inc').read_text(), 'old')
+            self.assertFalse((ext / 'news-cache.conf').exists())
+
     def test_existing_loader_receives_web_and_databases(self):
         status, images, pulled = self.run_packaging()
         self.assertEqual(status, 0)

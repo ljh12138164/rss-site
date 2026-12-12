@@ -7,9 +7,9 @@ import { gameSources } from '../../lib/technology-sources'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: '游戏资讯与独立游戏热点',
+  title: '今日游戏热点与独立游戏资讯',
   description:
-    '汇聚 3DM、机核、游民星空、游侠网、indienova、触乐与 80 Level 的游戏新闻、深度专题与游戏开发资讯。',
+    '查看今天的主机、单机与独立游戏新闻。按来源浏览 3DM、机核和游民星空的报道，或从 indienova 与 80 Level 了解游戏开发。',
   path: '/games'
 })
 
