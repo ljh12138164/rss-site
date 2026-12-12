@@ -1,5 +1,6 @@
 """Execute the CI packaging step with a controlled Docker CLI."""
 
+import io
 import os
 from pathlib import Path
 import re
@@ -68,6 +69,16 @@ esac
             pulled = (root / 'pulled-images').read_text().splitlines() if (root / 'pulled-images').exists() else []
             return result.returncode, images, pulled
 
+    def test_release_hook_works_with_both_staging_paths_only(self):
+        sync = (ROOT / 'deploy/server/sync-business-cron').read_text()
+        script = 'set -eu\nSTACK=/opt/stacks/rss-site\nsync_jobs() { :; }\nbash() { echo "$@"; }\n'
+        script += sync[sync.rindex('case "${1:-}" in'):]
+        for base in ['/tmp', '/opt/stacks/rss-site']:
+            folder = base + '/rss-site-release.123456/deploy/server'
+            result = subprocess.check_output(['bash', '-c', script, folder + '/sync-business-cron'], text=True)
+            self.assertEqual(result.strip(), folder + '/deploy-rss-site --sync-news-cache')
+        self.assertEqual(subprocess.check_output(['bash', '-c', script, '/usr/local/sbin/sync-business-cron']), b'')
+
     def test_cache_installer_is_idempotent_and_restores_failed_changes(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -92,6 +103,40 @@ esac
             self.assertNotEqual(subprocess.run(command, cwd=root).returncode, 0)
             self.assertEqual((ext / 'news-cache.inc').read_text(), 'old')
             self.assertFalse((ext / 'news-cache.conf').exists())
+
+    def test_streaming_release_accepts_only_complete_regular_files(self):
+        deploy = (ROOT / 'deploy/server/deploy-rss-site').read_text()
+        script = 'set -euo pipefail\nTEMP=$1\n' + deploy[deploy.index('FILES=('):deploy.index('bash -n "$TEMP/')]
+        names = ['compose.yaml', 'image.tar', 'deploy/server/deploy-rss-site',
+                 'deploy/server/rss-site-deploy-gate', 'deploy/server/rss-site-deploy.sudoers',
+                 'deploy/server/sync-business-cron']
+        for case in ['ok', 'missing', 'duplicate', 'extra', 'link', 'truncated']:
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                payload = io.BytesIO()
+                with tarfile.open(fileobj=payload, mode='w:gz') as archive:
+                    members = names[:-1] if case == 'missing' else names[:]
+                    if case == 'duplicate':
+                        members.append(names[0])
+                    if case == 'extra':
+                        members.append('../unexpected')
+                    for name in members:
+                        entry = tarfile.TarInfo(name)
+                        if case == 'link' and name == 'image.tar':
+                            entry.type = tarfile.SYMTYPE
+                            entry.linkname = 'compose.yaml'
+                        data = b'' if entry.issym() else b'x' * (200000 if name == 'image.tar' else 1)
+                        entry.size = len(data)
+                        archive.addfile(entry, io.BytesIO(data))
+                bundle = payload.getvalue()
+                result = subprocess.run(['bash', '-c', script, 'test', directory],
+                                        input=bundle[:-4] if case == 'truncated' else bundle,
+                                        capture_output=True)
+                if case == 'ok':
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual((Path(directory) / 'image.tar').read_bytes(), b'x' * 200000)
+                    self.assertFalse((Path(directory) / 'bundle.tar.gz').exists())
+                else:
+                    self.assertNotEqual(result.returncode, 0)
 
     def test_existing_loader_receives_web_and_databases(self):
         status, images, pulled = self.run_packaging()

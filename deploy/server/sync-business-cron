@@ -110,7 +110,8 @@ case "${1:-}" in
   '')
     sync_jobs
     # Only the staged release has a sibling installer. Manual Cron sync stays independent.
-    if [[ "$0" == /tmp/rss-site-release.*/deploy/server/sync-business-cron ]]; then
+    if [[ "$0" == /tmp/rss-site-release.*/deploy/server/sync-business-cron ||
+          "$0" == "$STACK"/rss-site-release.*/deploy/server/sync-business-cron ]]; then
       bash "${0%/*}/deploy-rss-site" --sync-news-cache
     fi
     ;;
