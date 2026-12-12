@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   output: 'standalone',
   experimental: {
+    // Reuse recently visited pages in this tab without sharing RSC responses at the CDN.
+    staleTimes: { dynamic: 60 },
     cpus: 2,
     staticGenerationMaxConcurrency: 1,
     staticGenerationRetryCount: 3

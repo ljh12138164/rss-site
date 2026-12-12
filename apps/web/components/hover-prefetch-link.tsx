@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { type ComponentProps, useState } from 'react'
+import { type ComponentProps, useEffect, useState } from 'react'
 
 type HoverPrefetchLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> & {
   href: string
@@ -15,7 +15,20 @@ export function HoverPrefetchLink({
 }: HoverPrefetchLinkProps) {
   const [target, setTarget] = useState<string | null>(null)
   const isCurrentPage = props['aria-current'] === 'page' || props['aria-current'] === 'date'
-  // Dynamic channels need the complete route. Other links keep Next's automatic strategy.
+  const [intent, setIntent] = useState<string | null>(null)
+
+  // A quick click should issue only the navigation request, not a concurrent prefetch.
+  useEffect(() => {
+    if (isCurrentPage || intent !== href) return
+    const timer = setTimeout(() => setTarget(href), 200)
+    return () => clearTimeout(timer)
+  }, [href, intent, isCurrentPage])
+
+  function cancel() {
+    setIntent(null)
+    setTarget(null)
+  }
+
   const prefetch = !isCurrentPage && target === href ? (fullPrefetch ? true : null) : false
 
   return (
@@ -24,32 +37,31 @@ export function HoverPrefetchLink({
       href={href}
       prefetch={prefetch}
       onClick={(event) => {
-        // Stop pending prefetch work when navigation takes over.
-        setTarget(null)
+        cancel()
         props.onClick?.(event)
       }}
       onMouseEnter={(event) => {
-        setTarget(href)
+        setIntent(href)
         props.onMouseEnter?.(event)
       }}
       onMouseLeave={(event) => {
-        setTarget(null)
+        cancel()
         props.onMouseLeave?.(event)
       }}
       onFocus={(event) => {
-        setTarget(href)
+        setIntent(href)
         props.onFocus?.(event)
       }}
       onBlur={(event) => {
-        setTarget(null)
+        cancel()
         props.onBlur?.(event)
       }}
       onTouchStart={(event) => {
-        if (fullPrefetch) setTarget(href)
+        if (fullPrefetch) setIntent(href)
         props.onTouchStart?.(event)
       }}
       onTouchCancel={(event) => {
-        setTarget(null)
+        cancel()
         props.onTouchCancel?.(event)
       }}
     />

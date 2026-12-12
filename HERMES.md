@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-13 侧栏切换与服务器请求量
+
+- [feat/sidebar-content-speed](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fsidebar-content-speed) → master。目标为缩短内容等待并减少后台请求。待审阅，发布后在公网按[验证记录](docs/development/sidebar-content-speed.md)复测。
+
 ## 2026-12-12 频道切换与列表请求
 
 - [feat/channel-navigation](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fchannel-navigation) → master。待审阅合并，发布后复测六个频道的切换与滚动加载。见[开发记录](docs/development/channel-navigation.md)。

@@ -1,7 +1,6 @@
 'use client'
 
 import { ArrowRight, ArrowUpRight, Download, LayoutGrid, List, Search, X } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import {
@@ -14,11 +13,9 @@ import {
   TabPanel,
   Tabs
 } from 'react-aria-components'
-import { skillPath } from '../../../shared/skills'
-import type { FeedResult, SkillFeeds } from '../lib/hot-feed'
-import { parseSkillMetadata } from '../lib/skill-metadata'
-import { searchSkillFeed } from '../lib/skill-search'
+import { type SkillList, searchSkillFeed, type toSkillLists } from '../lib/skill-search'
 import { EmptyFeed, FeedError } from './feed-state'
+import { HoverPrefetchLink } from './hover-prefetch-link'
 import { FormattedDate } from './site-language'
 import { UiSegmentedGroup } from './ui/segmented-group'
 
@@ -78,7 +75,7 @@ function SkillFeed({
   trending,
   onClear
 }: {
-  feed: FeedResult
+  feed: SkillList
   view: string
   trending?: boolean
   onClear: () => void
@@ -111,11 +108,9 @@ function SkillFeed({
       }
     >
       {feed.items.map((item) => {
-        const metadata = parseSkillMetadata(item.summary)
-        const name = item.title.replace(/^#\d+\s+/, '')
-        const href = skillPath(item.sourceKey) ?? item.url
+        const { name, href } = item
         const rankLabel = String(item.position).padStart(2, '0')
-        const hasMeta = metadata.installs !== null || Boolean(metadata.source)
+        const hasMeta = item.installs !== null || Boolean(item.source)
 
         if (isCards) {
           return (
@@ -124,7 +119,7 @@ function SkillFeed({
               key={item.sourceKey}
             >
               <article className="flex h-full min-w-0 flex-col">
-                <Link
+                <HoverPrefetchLink
                   className="group flex min-h-0 flex-1 flex-col text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                   href={href}
                 >
@@ -140,20 +135,20 @@ function SkillFeed({
                       <SkillTitle name={name} />
                     </span>
                   </span>
-                  {metadata.description ? (
+                  {item.description ? (
                     <span className="mt-2.5 line-clamp-3 wrap-anywhere text-sm font-normal leading-5 text-muted-foreground">
-                      {metadata.description}
+                      {item.description}
                     </span>
                   ) : null}
-                </Link>
+                </HoverPrefetchLink>
                 {hasMeta ? (
                   <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/60 pt-3 font-mono text-xs tabular-nums text-muted-foreground">
-                    {metadata.installs !== null ? (
-                      <SkillInstalls installs={metadata.installs} trending={trending} />
+                    {item.installs !== null ? (
+                      <SkillInstalls installs={item.installs} trending={trending} />
                     ) : (
                       <span />
                     )}
-                    <SkillSourceLink source={metadata.source} />
+                    <SkillSourceLink source={item.source} />
                   </div>
                 ) : null}
               </article>
@@ -170,25 +165,25 @@ function SkillFeed({
               <span aria-hidden="true" className="rank-numeral leading-6" data-rank={item.position}>
                 {rankLabel}
               </span>
-              <Link
+              <HoverPrefetchLink
                 className="group min-w-0 self-start text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                 href={href}
               >
                 <SkillTitle name={name} />
-                {metadata.description ? (
+                {item.description ? (
                   <span className="mt-1 line-clamp-2 wrap-anywhere text-sm font-normal leading-5 text-muted-foreground">
-                    {metadata.description}
+                    {item.description}
                   </span>
                 ) : null}
-              </Link>
+              </HoverPrefetchLink>
               {hasMeta ? (
                 <div className="col-start-2 flex items-center justify-between gap-3 self-end font-mono text-xs tabular-nums text-muted-foreground sm:col-start-3 sm:flex-col sm:items-end sm:justify-center sm:gap-1.5 sm:self-center sm:text-right">
-                  {metadata.installs !== null ? (
-                    <SkillInstalls installs={metadata.installs} trending={trending} />
+                  {item.installs !== null ? (
+                    <SkillInstalls installs={item.installs} trending={trending} />
                   ) : (
                     <span className="sm:hidden" />
                   )}
-                  <SkillSourceLink source={metadata.source} />
+                  <SkillSourceLink source={item.source} />
                 </div>
               ) : null}
             </article>
@@ -199,7 +194,7 @@ function SkillFeed({
   )
 }
 
-export function SkillLeaderboard({ feeds }: { feeds: SkillFeeds }) {
+export function SkillLeaderboard({ feeds }: { feeds: ReturnType<typeof toSkillLists> }) {
   const t = useTranslations('skills')
   const tCommon = useTranslations('common')
   const [view, setView] = useState('list')
@@ -229,9 +224,7 @@ export function SkillLeaderboard({ feeds }: { feeds: SkillFeeds }) {
     }
   }
   const activeFeed = feeds[tab === 'trending' ? 'skills-trending' : 'skills-all-time']
-  const popularFeed = searchSkillFeed(feeds['skills-all-time'], query)
-  const trendingFeed = searchSkillFeed(feeds['skills-trending'], query)
-  const filteredFeed = tab === 'trending' ? trendingFeed : popularFeed
+  const filteredFeed = searchSkillFeed(activeFeed, query)
   const clearSearch = () => remember(view, tab, '')
   return (
     <Tabs selectedKey={tab} onSelectionChange={(key) => remember(view, String(key))}>
@@ -321,10 +314,10 @@ export function SkillLeaderboard({ feeds }: { feeds: SkillFeeds }) {
         </p>
       )}
       <TabPanel id="all-time" className="outline-none">
-        <SkillFeed view={view} feed={popularFeed} onClear={clearSearch} />
+        <SkillFeed view={view} feed={filteredFeed} onClear={clearSearch} />
       </TabPanel>
       <TabPanel id="trending" className="outline-none">
-        <SkillFeed view={view} trending feed={trendingFeed} onClear={clearSearch} />
+        <SkillFeed view={view} trending feed={filteredFeed} onClear={clearSearch} />
       </TabPanel>
     </Tabs>
   )

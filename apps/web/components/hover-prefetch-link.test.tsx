@@ -26,6 +26,7 @@ let root: Root
 let container: HTMLDivElement
 
 beforeEach(() => {
+  vi.useFakeTimers()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   container = document.createElement('div')
   document.body.append(container)
@@ -35,9 +36,44 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   container.remove()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+
+async function waitForIntent() {
+  await act(async () => {
+    vi.advanceTimersByTime(200)
+  })
+}
+
+it.each(['mouseout', 'click', 'touchcancel', 'focusout'])(
+  'skips speculative work when %s happens before the delay',
+  async (end) => {
+    await act(async () => {
+      root.render(
+        <HoverPrefetchLink href="/skills" fullPrefetch>
+          Skills
+        </HoverPrefetchLink>
+      )
+    })
+    const anchor = container.querySelector('a')
+    const start =
+      end === 'touchcancel' ? 'touchstart' : end === 'focusout' ? 'focusin' : 'mouseover'
+    await act(async () => {
+      anchor?.dispatchEvent(new Event(start, { bubbles: true }))
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(150)
+    })
+    expect(anchor?.dataset.prefetch).toBe('false')
+    await act(async () => {
+      anchor?.dispatchEvent(new Event(end, { bubbles: true }))
+    })
+    await waitForIntent()
+    expect(anchor?.dataset.prefetch).toBe('false')
+  }
+)
 
 it('disables automatic viewport prefetch and prefetches only on hover', async () => {
   const onMouseEnter = vi.fn()
@@ -55,6 +91,7 @@ it('disables automatic viewport prefetch and prefetches only on hover', async ()
   await act(async () => {
     anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
   })
+  await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('null')
   expect(onMouseEnter).toHaveBeenCalledTimes(1)
   await act(async () => {
@@ -81,6 +118,7 @@ it.each([
   await act(async () => {
     anchor?.dispatchEvent(new Event(start, { bubbles: true }))
   })
+  await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('true')
   anchor?.addEventListener('click', (event) => event.preventDefault())
   await act(async () => {
@@ -103,6 +141,7 @@ it('does not transfer focus intent to another destination', async () => {
     anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
   expect(onFocus).toHaveBeenCalledTimes(1)
+  await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('null')
   await act(async () => {
     root.render(<HoverPrefetchLink href="/news">News</HoverPrefetchLink>)
@@ -124,6 +163,7 @@ it.each(['page', 'date'] as const)('skips prefetching for aria-current=%s', asyn
     anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
+  await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('false')
 })
 
@@ -162,6 +202,7 @@ it('disables viewport prefetch across SourceNavigation tabs and prefetches inact
     allLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     inactiveLink?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
+  await waitForIntent()
   expect(activeLink?.dataset.prefetch).toBe('false')
   expect(allLink?.dataset.prefetch).toBe('null')
   expect(inactiveLink?.dataset.prefetch).toBe('null')
