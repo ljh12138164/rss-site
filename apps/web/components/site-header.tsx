@@ -127,8 +127,9 @@ function RailContent({
                   <li key={line.id}>
                     <HoverPrefetchLink
                       href={line.path}
+                      fullPrefetch
                       onClick={onNavigate}
-                      aria-current={active ? 'page' : undefined}
+                      aria-current={pathname === line.path ? 'page' : undefined}
                       className={cn(
                         'relative flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors',
                         active

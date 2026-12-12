@@ -1,46 +1,57 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { type ComponentProps, type FocusEvent, type MouseEvent, useRef } from 'react'
+import { type ComponentProps, useState } from 'react'
 
 type HoverPrefetchLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> & {
   href: string
+  fullPrefetch?: boolean
 }
 
 export function HoverPrefetchLink({
   href,
-  onMouseEnter,
-  onFocus,
+  fullPrefetch = false,
   ...props
 }: HoverPrefetchLinkProps) {
-  const router = useRouter()
-  const prefetchedHrefRef = useRef<string | null>(null)
+  const [target, setTarget] = useState<string | null>(null)
   const isCurrentPage = props['aria-current'] === 'page' || props['aria-current'] === 'date'
-
-  const triggerPrefetch = () => {
-    if (isCurrentPage || prefetchedHrefRef.current === href) return
-    prefetchedHrefRef.current = href
-    router.prefetch(href)
-  }
-
-  const handleMouseEnter = (event: MouseEvent<HTMLAnchorElement>) => {
-    triggerPrefetch()
-    onMouseEnter?.(event)
-  }
-
-  const handleFocus = (event: FocusEvent<HTMLAnchorElement>) => {
-    triggerPrefetch()
-    onFocus?.(event)
-  }
+  // Dynamic channels need the complete route. Other links keep Next's automatic strategy.
+  const prefetch = !isCurrentPage && target === href ? (fullPrefetch ? true : null) : false
 
   return (
     <Link
       {...props}
       href={href}
-      prefetch={false}
-      onMouseEnter={handleMouseEnter}
-      onFocus={handleFocus}
+      prefetch={prefetch}
+      onClick={(event) => {
+        // Stop pending prefetch work when navigation takes over.
+        setTarget(null)
+        props.onClick?.(event)
+      }}
+      onMouseEnter={(event) => {
+        setTarget(href)
+        props.onMouseEnter?.(event)
+      }}
+      onMouseLeave={(event) => {
+        setTarget(null)
+        props.onMouseLeave?.(event)
+      }}
+      onFocus={(event) => {
+        setTarget(href)
+        props.onFocus?.(event)
+      }}
+      onBlur={(event) => {
+        setTarget(null)
+        props.onBlur?.(event)
+      }}
+      onTouchStart={(event) => {
+        if (fullPrefetch) setTarget(href)
+        props.onTouchStart?.(event)
+      }}
+      onTouchCancel={(event) => {
+        setTarget(null)
+        props.onTouchCancel?.(event)
+      }}
     />
   )
 }

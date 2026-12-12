@@ -7,15 +7,6 @@ import { HoverPrefetchLink } from './hover-prefetch-link'
 import { SiteLanguageProvider } from './site-language'
 import { SourceNavigation } from './source-navigation'
 
-const mocks = vi.hoisted(() => ({
-  prefetch: vi.fn(),
-  linkPrefetchProps: [] as Array<boolean | 'auto' | null | undefined>
-}))
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ prefetch: mocks.prefetch })
-}))
-
 vi.mock('next/link', () => ({
   default: ({
     prefetch,
@@ -23,7 +14,6 @@ vi.mock('next/link', () => ({
     children,
     ...rest
   }: ComponentProps<'a'> & { prefetch?: boolean | 'auto' | null }) => {
-    mocks.linkPrefetchProps.push(prefetch)
     return (
       <a href={href} data-prefetch={String(prefetch)} {...rest}>
         {children}
@@ -37,8 +27,6 @@ let container: HTMLDivElement
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  mocks.prefetch.mockReset()
-  mocks.linkPrefetchProps.length = 0
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
@@ -51,7 +39,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('disables automatic viewport prefetch and prefetches once on hover', async () => {
+it('disables automatic viewport prefetch and prefetches only on hover', async () => {
   const onMouseEnter = vi.fn()
   await act(async () => {
     root.render(
@@ -63,24 +51,45 @@ it('disables automatic viewport prefetch and prefetches once on hover', async ()
 
   const anchor = container.querySelector('a')
   expect(anchor?.getAttribute('data-prefetch')).toBe('false')
-  expect(mocks.linkPrefetchProps).toEqual([false])
-  expect(mocks.prefetch).not.toHaveBeenCalled()
 
   await act(async () => {
     anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
   })
-  expect(mocks.prefetch).toHaveBeenCalledTimes(1)
-  expect(mocks.prefetch).toHaveBeenCalledWith('/ai')
+  expect(anchor?.dataset.prefetch).toBe('null')
   expect(onMouseEnter).toHaveBeenCalledTimes(1)
-
   await act(async () => {
-    anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    anchor?.dispatchEvent(new FocusEvent('focus', { bubbles: true }))
+    anchor?.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }))
   })
-  expect(mocks.prefetch).toHaveBeenCalledTimes(1)
+  expect(anchor?.dataset.prefetch).toBe('false')
 })
 
-it('prefetches on keyboard focus and re-prefetches when href changes', async () => {
+it.each([
+  ['mouseover', 'mouseout'],
+  ['mouseover', 'click'],
+  ['focusin', 'focusout'],
+  ['touchstart', 'touchcancel']
+])('enables full channel prefetch on %s until %s', async (start, end) => {
+  await act(async () => {
+    root.render(
+      <HoverPrefetchLink href="/ai" fullPrefetch>
+        AI
+      </HoverPrefetchLink>
+    )
+  })
+  const anchor = container.querySelector('a')
+  expect(anchor?.dataset.prefetch).toBe('false')
+  await act(async () => {
+    anchor?.dispatchEvent(new Event(start, { bubbles: true }))
+  })
+  expect(anchor?.dataset.prefetch).toBe('true')
+  anchor?.addEventListener('click', (event) => event.preventDefault())
+  await act(async () => {
+    anchor?.dispatchEvent(new Event(end, { bubbles: true, cancelable: true }))
+  })
+  expect(anchor?.dataset.prefetch).toBe('false')
+})
+
+it('does not transfer focus intent to another destination', async () => {
   const onFocus = vi.fn()
   await act(async () => {
     root.render(
@@ -89,27 +98,16 @@ it('prefetches on keyboard focus and re-prefetches when href changes', async () 
       </HoverPrefetchLink>
     )
   })
-
   const anchor = container.querySelector('a')
   await act(async () => {
     anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
-  expect(mocks.prefetch).toHaveBeenCalledTimes(1)
-  expect(mocks.prefetch).toHaveBeenCalledWith('/daily')
   expect(onFocus).toHaveBeenCalledTimes(1)
-
+  expect(anchor?.dataset.prefetch).toBe('null')
   await act(async () => {
-    root.render(
-      <HoverPrefetchLink href="/news" onFocus={onFocus}>
-        News
-      </HoverPrefetchLink>
-    )
+    root.render(<HoverPrefetchLink href="/news">News</HoverPrefetchLink>)
   })
-  await act(async () => {
-    anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
-  })
-  expect(mocks.prefetch).toHaveBeenCalledTimes(2)
-  expect(mocks.prefetch).toHaveBeenLastCalledWith('/news')
+  expect(anchor?.dataset.prefetch).toBe('false')
 })
 
 it.each(['page', 'date'] as const)('skips prefetching for aria-current=%s', async (current) => {
@@ -126,7 +124,7 @@ it.each(['page', 'date'] as const)('skips prefetching for aria-current=%s', asyn
     anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
-  expect(mocks.prefetch).not.toHaveBeenCalled()
+  expect(anchor?.dataset.prefetch).toBe('false')
 })
 
 it('disables viewport prefetch across SourceNavigation tabs and prefetches inactive tabs on hover', async () => {
@@ -149,7 +147,6 @@ it('disables viewport prefetch across SourceNavigation tabs and prefetches inact
   const links = Array.from(container.querySelectorAll('a'))
   expect(links).toHaveLength(3)
   expect(links.every((link) => link.getAttribute('data-prefetch') === 'false')).toBe(true)
-  expect(mocks.prefetch).not.toHaveBeenCalled()
 
   const activeLink = links.find((link) => link.getAttribute('href') === `/ai/${activeSource.id}`)
   const allLink = links.find((link) => link.getAttribute('href') === '/ai')
@@ -160,13 +157,12 @@ it('disables viewport prefetch across SourceNavigation tabs and prefetches inact
   await act(async () => {
     activeLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
   })
-  expect(mocks.prefetch).not.toHaveBeenCalled()
 
   await act(async () => {
     allLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     inactiveLink?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
   })
-  expect(mocks.prefetch).toHaveBeenCalledTimes(2)
-  expect(mocks.prefetch).toHaveBeenNthCalledWith(1, '/ai')
-  expect(mocks.prefetch).toHaveBeenNthCalledWith(2, `/ai/${inactiveSource.id}`)
+  expect(activeLink?.dataset.prefetch).toBe('false')
+  expect(allLink?.dataset.prefetch).toBe('null')
+  expect(inactiveLink?.dataset.prefetch).toBe('null')
 })

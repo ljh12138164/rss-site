@@ -67,11 +67,6 @@ export function HomeArticleList({
       : undefined
   const error = isError || (initialError && !data)
 
-  useEffect(() => {
-    if (nextCursor && !error)
-      void client.prefetchQuery(articlePageOptions({ section, source, sources }, nextCursor))
-  }, [client, nextCursor, section, source, sources, error])
-
   const loadMore = useCallback(async () => {
     if (isFetching) return
     if (!data) await refetch()
@@ -91,7 +86,7 @@ export function HomeArticleList({
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void loadMore()
       },
-      { rootMargin: '400px' }
+      { rootMargin: '1000px' }
     )
     observer.observe(sentinel.current)
     return () => observer.disconnect()
