@@ -31,6 +31,8 @@ deploy-rss-site 的 --sync-news-cache 模式仅由暂存包内的同步脚本调
 
 本地 pnpm test 通过 438 项，25 项依赖独立服务的测试交由 CI。check-types、改动范围 Biome、ShellCheck、9 项发布测试通过。临时 PostgreSQL 10 万行随机 UUID 样本中，原查询顺序扫描 28.57 ms，改后 64 次主键探测 0.83 ms。 Docker Nginx 1.30.6 模拟正常、缓存过期、503、502、恢复和绕过路径通过。测试覆盖 HTTP 行为，未做线上视觉或性能验收。
 
+[CI 验证](https://github.com/ljh12138164/rss-site/actions/runs/48928094460)通过。GitHub Actions 已通过 PostgreSQL 18、Redis 集成验证、镜像构建和应用角色运行检查。
+
 ## Risks
 
 首次上线先切换旧进程，再由新包安装配置，后续发布才有切换前预热。冷缓存、不同 Vary 变体和静态资源缺失仍可能报错。6 小时未使用才淘汰，持续故障下高频页面可能长时间保留旧内容。健康监测仍直接访问源站。详见[验收清单](../roadmaps/crawl-resilience.md)。

@@ -2,7 +2,7 @@
 
 ## 2026-12-12 新闻站抓取稳定性与分片查询优化
 
-- feat/crawl-resilience → master，本地验证通过。待 CI 与审阅后按[验收清单](docs/roadmaps/crawl-resilience.md)核对生产发布。见[开发记录](docs/development/crawl-resilience.md)。
+- [PR #166](https://github.com/ljh12138164/rss-site/pull/166)，feat/crawl-resilience → master，本地验证与 CI 通过。待审阅合并后按[验收清单](docs/roadmaps/crawl-resilience.md)核对生产发布。见[开发记录](docs/development/crawl-resilience.md)。
 
 ## 2026-12-12 ECS 读盘减负
 
