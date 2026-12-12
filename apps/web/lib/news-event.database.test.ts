@@ -69,6 +69,11 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       )
       await sql.unsafe(loggedVectorsMigration)
       await sql.unsafe(loggedVectorsMigration)
+      const auditMigration = readFileSync(
+        new URL('../../../deploy/postgres/migrations/043-news-vector-audit.sql', import.meta.url),
+        'utf8'
+      )
+      await sql.unsafe(auditMigration)
       const [{ relpersistence }] = await sql`
         select relpersistence from pg_class
         where oid = 'private.news_event_vectors'::regclass`
@@ -145,6 +150,10 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       decision = 'advance'
       expect((await processNewsEventBatch()).completed).toBe(1)
       expect((await listNewsEvents())[0].nodes).toBe(2)
+      // Simulate an uncached repair by invalidating the vector for one finalized input.
+      await sql`update private.news_event_inputs set excerpt='Cache miss' where source_key='b'`
+      await sql`delete from private.news_event_vectors where input_id=(select id from private.news_event_inputs where source_key='b')`
+      expect((await processNewsEventBatch()).repaired).toBe(1)
       await sql`truncate private.news_event_vectors`
       expect((await processNewsEventBatch()).repaired).toBe(2)
 
@@ -317,6 +326,19 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
           'Follow-up',
           'Further update'
         ])
+
+        // All 513 inputs reuse one cached vector. The second page must survive migration replay.
+        await sql`update private.news_event_inputs set status='withdrawn'`
+        await sql`insert into private.news_event_inputs(source,source_key,title,excerpt,url,reported_at,status)
+          select 'audit',n::text,i.title,i.excerpt,i.url,now(),'single'
+          from private.news_event_inputs i cross join generate_series(1,513) n where i.source_key='b'`
+        expect((await processNewsEventBatch()).repaired).toBe(512)
+        await sql.unsafe(auditMigration)
+        await sql`delete from private.news_event_vectors where input_id=(
+          select id from private.news_event_inputs where source='audit' order by id limit 1)`
+        expect((await processNewsEventBatch()).repaired).toBe(1)
+        expect((await processNewsEventBatch()).repaired).toBe(1)
+        expect((await processNewsEventBatch()).repaired).toBe(0)
       } finally {
         if (redis) {
           await redis.del(key, enKey)

@@ -4,10 +4,10 @@ console.log(
   JSON.stringify(
     [
       ...productionSignalJobs,
-      { source: 'news-events', schedule: '* * * * *', path: '/cron/maintenance/news-events' },
+      { source: 'news-events', schedule: '*/2 * * * *', path: '/cron/maintenance/news-events' },
       {
         source: 'search-embeddings',
-        schedule: '*/2 * * * *',
+        schedule: '3-59/10 * * * *',
         path: '/cron/maintenance/search-embeddings'
       },
       { source: 'retention', schedule: '30 1-23/2 * * *', path: '/cron/maintenance/retention' },

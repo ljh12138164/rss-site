@@ -857,12 +857,12 @@
   },
   {
     "source": "news-events",
-    "schedule": "* * * * *",
+    "schedule": "*/2 * * * *",
     "path": "/cron/maintenance/news-events"
   },
   {
     "source": "search-embeddings",
-    "schedule": "*/2 * * * *",
+    "schedule": "3-59/10 * * * *",
     "path": "/cron/maintenance/search-embeddings"
   },
   {

@@ -21,9 +21,9 @@ function createFakeSql(options: { onReplay?: () => void }) {
     const query = strings.join(' ').replace(/\s+/g, ' ').trim()
     if (
       query.includes('update private.news_event_worker_lease') &&
-      query.includes('returning owner')
+      (query.includes('returning owner') || query.includes('returning repair_after'))
     ) {
-      return [{ owner: 'worker-1' }]
+      return [{ owner: 'worker-1', repair_after: null }]
     }
     if (query.includes('from private.news_event_inputs where status=')) {
       options.onReplay?.()
@@ -305,19 +305,21 @@ describe('news-event batch budget and structured JSON requests', () => {
         await writeFile(join(dir, key), Buffer.alloc(4096))
       }
 
-      const fetchSpy = vi.fn(async () =>
-        Response.json({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  zh: { overview: '概述', keyPoints: ['要点一', '要点二', '要点三'] },
-                  en: { overview: 'Overview', keyPoints: ['Point 1', 'Point 2', 'Point 3'] }
-                })
-              }
-            }
-          ]
-        })
+      const fetchSpy = vi.fn(async (url: URL) =>
+        url.pathname.endsWith('embeddings')
+          ? Response.json({ data: [{ embedding: Array(1024).fill(1) }] })
+          : Response.json({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      zh: { overview: '概述', keyPoints: ['要点一', '要点二', '要点三'] },
+                      en: { overview: 'Overview', keyPoints: ['Point 1', 'Point 2', 'Point 3'] }
+                    })
+                  }
+                }
+              ]
+            })
       )
       vi.stubGlobal('fetch', fetchSpy)
 
@@ -329,13 +331,16 @@ describe('news-event batch budget and structured JSON requests', () => {
         const query = strings.join(' ').replace(/\s+/g, ' ').trim()
         if (
           query.includes('update private.news_event_worker_lease') &&
-          query.includes('returning owner')
+          (query.includes('returning owner') || query.includes('returning repair_after'))
         ) {
-          return [{ owner: 'worker-1' }]
+          return [{ owner: 'worker-1', repair_after: null }]
         }
         if (query.includes('from private.news_event_inputs where status=')) return []
         if (query.includes('from private.news_event_inputs i where i.status in')) {
-          return insertedPayloads.length === 0 ? missingRows : []
+          return missingRows.map(({ id }) => ({ id, missing: true }))
+        }
+        if (query.includes('where id in')) {
+          return missingRows
         }
         if (
           query.includes('insert into private.news_event_vectors') &&
@@ -384,8 +389,8 @@ describe('news-event batch budget and structured JSON requests', () => {
       const result = await processNewsEventBatch()
       expect(insertedPayloads).toHaveLength(1)
       expect(insertedPayloads[0]).toHaveLength(2)
-      expect(result).toMatchObject({ repaired: 2, summarized: 1, retries: 0 })
-      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      expect(result).toMatchObject({ repaired: 3, summarized: 1, retries: 0 })
+      expect(fetchSpy).toHaveBeenCalledTimes(2)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

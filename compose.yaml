@@ -43,7 +43,9 @@ services:
     mem_limit: 384m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d \"$$POSTGRES_DB\""]
-      interval: 5s
+      interval: 30s
+      start_period: 30s
+      start_interval: 5s
       timeout: 3s
       retries: 12
     logging:
@@ -61,7 +63,9 @@ services:
     mem_limit: 256m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 30s
+      start_period: 30s
+      start_interval: 10s
       timeout: 3s
       retries: 3
     logging:
@@ -76,7 +80,7 @@ services:
     restart: unless-stopped
     environment:
       IMGPROXY_BIND: ":8080"
-      IMGPROXY_CONCURRENCY: "2"
+      IMGPROXY_CONCURRENCY: "1"
       IMGPROXY_MAX_SRC_RESOLUTION: "25"
       IMGPROXY_MAX_SRC_FILE_SIZE: "15728640"
       IMGPROXY_DOWNLOAD_TIMEOUT: "8"
@@ -92,7 +96,9 @@ services:
     memswap_limit: 512m
     healthcheck:
       test: ["CMD", "imgproxy", "health"]
-      interval: 10s
+      interval: 30s
+      start_period: 30s
+      start_interval: 10s
       timeout: 3s
       retries: 5
     logging:
