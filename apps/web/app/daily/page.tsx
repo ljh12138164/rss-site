@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import { HoverPrefetchLink } from '../../components/hover-prefetch-link'
 import { TranslatedText } from '../../components/site-language'
 import { SiteShell } from '../../components/site-shell'
 import { getDailyArchive, getDailyReport } from '../../lib/daily-reports'
@@ -22,12 +22,12 @@ export default async function DailyPage() {
           <h1 className="headline-display text-2xl">
             <TranslatedText id="daily.emptyTitle" />
           </h1>
-          <Link
+          <HoverPrefetchLink
             href="/"
             className="mt-5 inline-flex min-h-10 items-center font-mono text-xs text-primary hover:underline"
           >
             <TranslatedText id="daily.backToAll" />
-          </Link>
+          </HoverPrefetchLink>
         </div>
       </SiteShell>
     )
@@ -38,9 +38,12 @@ export default async function DailyPage() {
         <h1 className="headline-display text-3xl">每日精选与往期日报</h1>
         <section className="space-y-2 rounded-sm border border-border bg-card p-5">
           <h2 className="text-lg font-semibold">
-            <Link className="text-primary hover:underline" href={`/daily/${report.reportDate}`}>
+            <HoverPrefetchLink
+              className="text-primary hover:underline"
+              href={`/daily/${report.reportDate}`}
+            >
               {report.reportDate} · {report.title}
-            </Link>
+            </HoverPrefetchLink>
           </h2>
           <p className="text-sm leading-7">{report.content.overview.text}</p>
         </section>
@@ -51,25 +54,28 @@ export default async function DailyPage() {
               .filter((issue) => issue.report_date !== report.reportDate)
               .map((issue) => (
                 <li key={issue.report_date}>
-                  <Link className="block py-3 hover:underline" href={`/daily/${issue.report_date}`}>
+                  <HoverPrefetchLink
+                    className="block py-3 hover:underline"
+                    href={`/daily/${issue.report_date}`}
+                  >
                     <time dateTime={issue.report_date}>{issue.report_date}</time> · {issue.title}
-                  </Link>
+                  </HoverPrefetchLink>
                 </li>
               ))}
           </ul>
           {archive.previousMonth && (
-            <Link
+            <HoverPrefetchLink
               className="text-primary hover:underline"
               href={`/daily/${archive.previousMonth.report_date}`}
             >
               查看上个月日报
-            </Link>
+            </HoverPrefetchLink>
           )}
         </nav>
         <nav aria-label="继续阅读" className="flex flex-wrap gap-4 text-sm text-primary">
-          <Link href="/ai">AI 官方动态</Link>
-          <Link href="/leaderboard">模型评测榜</Link>
-          <Link href="/news/events">新闻事件时间线</Link>
+          <HoverPrefetchLink href="/ai">AI 官方动态</HoverPrefetchLink>
+          <HoverPrefetchLink href="/leaderboard">模型评测榜</HoverPrefetchLink>
+          <HoverPrefetchLink href="/news/events">新闻事件时间线</HoverPrefetchLink>
         </nav>
       </section>
     </SiteShell>

@@ -1,7 +1,6 @@
 'use client'
 
 import { ArrowRight, Coins, Cpu, LayoutGrid, List, Search, X } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -20,6 +19,7 @@ import {
   type ModelLeaderboardItem
 } from '../../lib/leaderboard'
 import { cn } from '../../lib/utils'
+import { HoverPrefetchLink } from '../hover-prefetch-link'
 import { FormattedDate } from '../site-language'
 import { UiSegmentedGroup } from '../ui/segmented-group'
 
@@ -90,7 +90,7 @@ function ModelItemCard({ item, view }: { item: ModelLeaderboardItem; view: 'list
 
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Link
+          <HoverPrefetchLink
             href={item.url}
             className="group/link inline-flex max-w-full items-center gap-1.5 text-base font-semibold leading-snug text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
           >
@@ -99,7 +99,7 @@ function ModelItemCard({ item, view }: { item: ModelLeaderboardItem; view: 'list
               aria-hidden="true"
               className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:text-primary"
             />
-          </Link>
+          </HoverPrefetchLink>
           {!isCards && (
             <span className="font-mono text-base font-bold tabular-nums text-primary sm:text-lg">
               {item.overallScore}{' '}

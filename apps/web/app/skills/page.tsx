@@ -4,6 +4,7 @@ import { SiteShell } from '../../components/site-shell'
 import { SkillLeaderboard } from '../../components/skill-leaderboard'
 import { getSkillFeeds } from '../../lib/hot-feed'
 import { createPageMetadata } from '../../lib/seo'
+import { toSkillLists } from '../../lib/skill-search'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +36,7 @@ export default async function SkillsPage() {
   return (
     <SiteShell>
       <SkillsHeader />
-      <SkillLeaderboard feeds={feeds} />
+      <SkillLeaderboard feeds={toSkillLists(feeds)} />
     </SiteShell>
   )
 }

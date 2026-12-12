@@ -89,6 +89,7 @@ function RailContent({
                   <li key={item.href}>
                     <HoverPrefetchLink
                       href={item.href}
+                      fullPrefetch
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
@@ -167,6 +168,7 @@ function RailContent({
                   <li key={item.href}>
                     <HoverPrefetchLink
                       href={item.href}
+                      fullPrefetch
                       onClick={onNavigate}
                       aria-current={active ? 'page' : undefined}
                       className={cn(
@@ -374,6 +376,7 @@ export function SiteHeader() {
         <div className="grid grid-cols-4">
           <HoverPrefetchLink
             href="/"
+            fullPrefetch
             aria-current={isRouteActive(pathname, '/') ? 'page' : undefined}
             className={cn(
               'relative flex h-14 flex-col items-center justify-center gap-1 text-[11px]',
@@ -390,6 +393,7 @@ export function SiteHeader() {
           </HoverPrefetchLink>
           <HoverPrefetchLink
             href="/daily"
+            fullPrefetch
             aria-current={isRouteActive(pathname, '/daily') ? 'page' : undefined}
             className={cn(
               'relative flex h-14 flex-col items-center justify-center gap-1 text-[11px]',
@@ -423,6 +427,7 @@ export function SiteHeader() {
           </button>
           <HoverPrefetchLink
             href="/following"
+            fullPrefetch
             aria-current={isRouteActive(pathname, '/following') ? 'page' : undefined}
             className={cn(
               'relative flex h-14 flex-col items-center justify-center gap-1 text-[11px]',
