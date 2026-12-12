@@ -1,10 +1,10 @@
 import { ArrowRight, ArrowUpRight, Flame, GitMerge } from 'lucide-react'
-import Link from 'next/link'
 import type { HotRanking, HotReference } from '../../../shared/hot-ranking'
 import { createArticlePath } from '../lib/article-route'
 import { findSignalSource } from '../lib/technology-sources'
 import { getTransitLine } from '../lib/transit-lines'
 import { CoverImage } from './cover-image'
+import { HoverPrefetchLink } from './hover-prefetch-link'
 import { FormattedDate, TranslatedText } from './site-language'
 import { SourceIcon } from './source-icon'
 
@@ -36,11 +36,11 @@ function ReferenceLink({ reference }: { reference: HotReference }) {
 
   if (target.internal) {
     return (
-      <Link href={target.href} title={reference.title} className={className}>
+      <HoverPrefetchLink href={target.href} title={reference.title} className={className}>
         {source && <SourceIcon source={source} className="size-3.5 shrink-0" />}
         <span className="truncate font-medium text-foreground">{label}</span>
         <span className="hidden truncate sm:inline">{reference.title}</span>
-      </Link>
+      </HoverPrefetchLink>
     )
   }
 
@@ -176,7 +176,7 @@ export function HomeHotRanking({ ranking }: { ranking: HotRanking }) {
                       >
                         {leadTarget ? (
                           leadTarget.internal ? (
-                            <Link
+                            <HoverPrefetchLink
                               href={leadTarget.href}
                               className="group inline-flex items-start gap-1.5 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
                             >
@@ -185,7 +185,7 @@ export function HomeHotRanking({ ranking }: { ranking: HotRanking }) {
                                 aria-hidden="true"
                                 className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
                               />
-                            </Link>
+                            </HoverPrefetchLink>
                           ) : (
                             <a
                               href={leadTarget.href}

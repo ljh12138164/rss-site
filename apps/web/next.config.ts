@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import type { NextConfig } from 'next'
 import createNextIntlPlugin from 'next-intl/plugin'
@@ -37,11 +38,18 @@ const PUBLIC_DYNAMIC_CACHE_ROUTES = [
   '/ai/events'
 ] as const
 
+// Next evaluates this config again in build workers. They must use the parent's ID.
+process.env.NAV_HINTS_FILE ??= `navigation-${randomUUID()}.json`
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_NAV_HINTS: process.env.NODE_ENV === 'production' ? process.env.NAV_HINTS_FILE : ''
+  },
   reactStrictMode: true,
   poweredByHeader: false,
   output: 'standalone',
   experimental: {
+    // Reuse recently visited pages in this tab without sharing RSC responses at the CDN.
+    staleTimes: { dynamic: 60 },
     cpus: 2,
     staticGenerationMaxConcurrency: 1,
     staticGenerationRetryCount: 3

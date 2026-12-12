@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { SkillFeeds } from '../lib/hot-feed'
+import { searchSkillFeed, toSkillLists } from '../lib/skill-search'
 import { SiteLanguageProvider } from './site-language'
 import { SkillLeaderboard } from './skill-leaderboard'
 
@@ -74,11 +75,26 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+it('sends only list fields and preserves both rankings and description search', () => {
+  const lists = toSkillLists(sampleFeeds)
+  const all = searchSkillFeed(lists['skills-all-time'], 'automation vercel')
+  expect(all.state).toBe('ready')
+  if (all.state !== 'ready') throw new Error('Missing ranking')
+  expect(all.items).toHaveLength(1)
+  expect(all.items[0].href).toBe('/skills/vercel-labs/agent-browser/agent-browser')
+  expect(all.items[0]).not.toHaveProperty('summary')
+  expect(all.items[0]).not.toHaveProperty('publishedAt')
+  expect(lists['skills-trending']).toMatchObject({
+    state: 'ready',
+    items: [{ name: 'hyperframes-cli', installs: null }]
+  })
+})
+
 it('renders fixed-height clamped rows in list view and switches to fixed-height cards', async () => {
   await act(async () =>
     root.render(
       <SiteLanguageProvider>
-        <SkillLeaderboard feeds={sampleFeeds} />
+        <SkillLeaderboard feeds={toSkillLists(sampleFeeds)} />
       </SiteLanguageProvider>
     )
   )

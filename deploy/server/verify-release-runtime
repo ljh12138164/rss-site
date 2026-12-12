@@ -127,6 +127,19 @@ do $$ begin
 end $$;
 SQL
 done
+
+# Check the raw article response before any browser scripts can replace a loading shell.
+article_id=$(docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
+  "select id from public.signal_articles where source='github-blog' and source_key='body-limit-existing'")
+article_path="/technology/github-blog/existing-article--$article_id"
+article_html=$(curl -fsS "http://127.0.0.1:18101$article_path")
+test "$(grep -o '<main[ >]' <<<"$article_html" | wc -l)" -eq 1
+grep -Fq '<p>Existing readable prose.</p>' <<<"$article_html"
+grep -Fq "rel=\"canonical\" href=\"${SITE_URL%/}$article_path\"" <<<"$article_html"
+grep -Fq 'name="robots" content="index, follow"' <<<"$article_html"
+grep -Fq 'type="application/ld+json"' <<<"$article_html"
+unset article_html
+
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
   -d '{"operation":"recordHotRankingGeneration","batchId":"550e8400-e29b-41d4-a716-446655440000","articleIds":["550e8400-e29b-41d4-a716-446655440001"],"phase":"analysis","model":"gemini-3.5-flash-lite","startedAt":"2026-11-11T01:00:00Z","elapsedMs":50,"status":"recovered","issueCode":"new_group","result":"{\"groupKey\":null}","resultTruncated":false}' \

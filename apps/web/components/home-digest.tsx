@@ -1,5 +1,4 @@
 import { ArrowRight, ArrowUpRight, Cpu, GitBranch, Newspaper } from 'lucide-react'
-import Link from 'next/link'
 import type { DailyReport } from '../../../shared/daily-report'
 import { createArticlePath } from '../lib/article-route'
 import type { HomeDigest } from '../lib/home-articles'
@@ -7,6 +6,7 @@ import type { ModelLeaderboardItem } from '../lib/leaderboard'
 import { getTransitLine } from '../lib/transit-lines'
 import { EditorialMotion } from './editorial-motion'
 import { HomeHotRanking } from './home-hot-ranking'
+import { HoverPrefetchLink } from './hover-prefetch-link'
 import { FormattedDate, TranslatedRegion, TranslatedText } from './site-language'
 
 const compactDateOptions = {
@@ -52,13 +52,13 @@ export function HomeDigestView({
               </span>
             )}
           </div>
-          <Link
+          <HoverPrefetchLink
             href="/daily"
             className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1 font-mono text-xs font-medium text-primary transition-colors hover:border-strong xl:hidden"
           >
             <TranslatedText id="daily.title" />
             <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Link>
+          </HoverPrefetchLink>
         </div>
 
         <TranslatedRegion
@@ -71,7 +71,7 @@ export function HomeDigestView({
               const line = getTransitLine(section.path)
               return (
                 <li key={section.path}>
-                  <Link
+                  <HoverPrefetchLink
                     href={section.path}
                     className="inline-flex min-h-9 items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-strong hover:bg-accent"
                   >
@@ -92,7 +92,7 @@ export function HomeDigestView({
                         {line.sourceCount}
                       </span>
                     )}
-                  </Link>
+                  </HoverPrefetchLink>
                 </li>
               )
             })}
@@ -116,12 +116,12 @@ export function HomeDigestView({
               >
                 <TranslatedText id="home.latestByChannel" />
               </h2>
-              <Link
+              <HoverPrefetchLink
                 href="/following"
                 className="text-xs font-medium text-muted-foreground transition-colors hover:text-primary"
               >
                 <TranslatedText id="home.manageFollowed" />
-              </Link>
+              </HoverPrefetchLink>
             </div>
 
             <div
@@ -156,13 +156,13 @@ export function HomeDigestView({
                           )}
                         </span>
                       </h3>
-                      <Link
+                      <HoverPrefetchLink
                         href={section.path}
                         className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
                       >
                         <TranslatedText id="home.enterChannel" />
                         <ArrowRight className="size-3" aria-hidden="true" />
-                      </Link>
+                      </HoverPrefetchLink>
                     </div>
 
                     {section.items.length ? (
@@ -204,7 +204,7 @@ export function HomeDigestView({
                                   </span>
                                 </a>
                               ) : (
-                                <Link
+                                <HoverPrefetchLink
                                   href={href}
                                   className="group block focus-visible:outline-2 focus-visible:outline-ring"
                                 >
@@ -223,7 +223,7 @@ export function HomeDigestView({
                                       </span>
                                     )}
                                   </span>
-                                </Link>
+                                </HoverPrefetchLink>
                               )}
                             </li>
                           )
@@ -270,7 +270,7 @@ export function HomeDigestView({
                 <ol className="mt-3 divide-y divide-border/60 border-t border-border/70">
                   {dailyReport.content.stories.slice(0, 4).map((story, idx) => (
                     <li key={story.id} className="py-2">
-                      <Link
+                      <HoverPrefetchLink
                         href={`/daily/${dailyReport.reportDate}#${story.id}`}
                         className="group flex items-baseline gap-2 text-xs leading-5 text-foreground transition-colors hover:text-primary"
                       >
@@ -280,7 +280,7 @@ export function HomeDigestView({
                         <span lang="zh-CN" className="line-clamp-2 min-w-0">
                           {story.title}
                         </span>
-                      </Link>
+                      </HoverPrefetchLink>
                     </li>
                   ))}
                 </ol>
@@ -290,13 +290,13 @@ export function HomeDigestView({
                 <TranslatedText id="home.dailyFallback" />
               </p>
             )}
-            <Link
+            <HoverPrefetchLink
               href="/daily"
               className="mt-3.5 inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-background py-2 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary"
             >
               <TranslatedText id="home.enterDaily" />
               <ArrowRight className="size-3.5" aria-hidden="true" />
-            </Link>
+            </HoverPrefetchLink>
           </section>
 
           <section
@@ -312,18 +312,18 @@ export function HomeDigestView({
                 <Cpu className="size-4 text-primary" aria-hidden="true" />
                 <TranslatedText id="nav.modelBenchmarks" />
               </h2>
-              <Link
+              <HoverPrefetchLink
                 href="/leaderboard"
                 className="font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
               >
                 <TranslatedText id="home.fullRankings" />
-              </Link>
+              </HoverPrefetchLink>
             </div>
             {topModels && topModels.length > 0 ? (
               <ol className="divide-y divide-border/60">
                 {topModels.slice(0, 5).map((model) => (
                   <li key={model.slug} className="py-2 first:pt-0 last:pb-0">
-                    <Link
+                    <HoverPrefetchLink
                       href={model.url}
                       className="flex items-center justify-between gap-2 text-xs transition-colors hover:text-primary"
                     >
@@ -336,7 +336,7 @@ export function HomeDigestView({
                       <span className="shrink-0 font-mono font-semibold tabular-nums text-muted-foreground">
                         {model.overallScore}
                       </span>
-                    </Link>
+                    </HoverPrefetchLink>
                   </li>
                 ))}
               </ol>
@@ -346,19 +346,19 @@ export function HomeDigestView({
               </p>
             )}
             <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
-              <Link
+              <HoverPrefetchLink
                 href="/github"
                 className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-background py-2 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary"
               >
                 <GitBranch className="size-3.5" aria-hidden="true" />
                 <TranslatedText id="nav.openSource" />
-              </Link>
-              <Link
+              </HoverPrefetchLink>
+              <HoverPrefetchLink
                 href="/skills"
                 className="inline-flex items-center justify-center gap-1.5 rounded-md border border-border bg-background py-2 text-xs font-medium text-foreground transition-colors hover:border-strong hover:text-primary"
               >
                 <TranslatedText id="nav.trendingSkills" />
-              </Link>
+              </HoverPrefetchLink>
             </div>
           </section>
         </aside>

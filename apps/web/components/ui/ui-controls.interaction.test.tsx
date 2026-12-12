@@ -117,6 +117,7 @@ it('RssSubscription switches modes, selects sources, updates feed URL and clears
     | undefined
   expect(openButton).toBeTruthy()
   await act(async () => openButton?.click())
+  await act(async () => vi.dynamicImportSettled())
 
   const dialog = document.body.querySelector('[role="dialog"]')
   expect(dialog).toBeTruthy()

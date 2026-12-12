@@ -19,6 +19,9 @@ async function ArticleFeed({ section, source }: ArticleFilter) {
 }
 
 export function PaginatedArticleFeed(props: ArticleFilter) {
+  // Commit a channel and its first rows together. A separate fallback can keep
+  // showing for a React suspense interval even after a fast Redis hit.
+  if (props.section && !props.source) return <ArticleFeed {...props} />
   return (
     <Suspense fallback={<SectionLoading />}>
       <ArticleFeed {...props} />

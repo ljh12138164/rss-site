@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import type { ComponentType } from 'react'
 import {
   SiAmd,
@@ -38,6 +37,7 @@ import {
 } from 'react-icons/si'
 import { getSignalSource, type SignalSource, type SignalSourceId } from '../lib/technology-sources'
 import { cn } from '../lib/utils'
+import { sheets } from './source-icons'
 
 /** Brand-colored icon from react-icons/simple-icons. */
 interface BrandIcon {
@@ -46,11 +46,6 @@ interface BrandIcon {
   color: string
   /** Chip background — light tinted brand wash so the mark reads on both themes. */
   bg: string
-}
-
-/** Local file that is already in color (PNG or multi-color SVG). */
-interface FileIcon {
-  src: string
 }
 
 const brandIcons: Partial<Record<SignalSourceId, BrandIcon>> = {
@@ -96,97 +91,26 @@ const brandIcons: Partial<Record<SignalSourceId, BrandIcon>> = {
   'ars-gaming': { Icon: SiArstechnica, color: '#ff4e00', bg: '#ffece5' }
 }
 
-const fileIcons: Partial<Record<SignalSourceId, FileIcon>> = {
-  hunyuan: { src: '/source-icons/hunyuan.svg' },
-  chrome: { src: '/source-icons/chrome.svg' },
-  bun: { src: '/source-icons/bun.svg' },
-  geekpark: { src: '/source-icons/geekpark.svg' },
-  ithome: { src: '/source-icons/ithome.webp' },
-  '36kr': { src: '/source-icons/36kr.svg' },
-  'the-decoder': { src: '/source-icons/the-decoder.webp' },
-  'wheres-your-ed-at': { src: '/source-icons/wheres-your-ed-at.jpg' },
-  chinatalk: { src: '/source-icons/chinatalk.jpg' },
-  'trail-of-bits': { src: '/source-icons/trail-of-bits.webp' },
-  'big-technology': { src: '/source-icons/big-technology.webp' },
-  'pragmatic-engineer': { src: '/source-icons/pragmatic-engineer.webp' },
-  newcomer: { src: '/source-icons/newcomer.webp' },
-  voidzero: { src: '/source-icons/voidzero.svg' },
-  'chips-and-cheese': { src: '/source-icons/chips-and-cheese.webp' },
-  '404-media': { src: '/source-icons/404-media.webp' },
-  'js-weekly': { src: '/source-icons/js-weekly.webp' },
-  'golang-weekly': { src: '/source-icons/golang-weekly.webp' },
-  'krebs-security': { src: '/source-icons/krebs-security.ico' },
-  'mit-tech-review': { src: '/source-icons/mit-tech-review.webp' },
-  ruanyifeng: { src: '/source-icons/ruanyifeng.ico' },
-  xinhua: { src: '/source-icons/xinhua.webp' },
-  cctv: { src: '/source-icons/cctv.svg' },
-  chinanews: { src: '/source-icons/chinanews.webp' },
-  thepaper: { src: '/source-icons/thepaper.webp' },
-  jiemian: { src: '/source-icons/jiemian.webp' },
-  propublica: { src: '/source-icons/propublica.webp' },
-  grist: { src: '/source-icons/grist.webp' },
-  restofworld: { src: '/source-icons/restofworld.webp' },
-  semafor: { src: '/source-icons/semafor.webp' },
-  openai: { src: '/source-icons/openai.svg' },
-  chatgpt: { src: '/source-icons/chatgpt.svg' },
-  glm: { src: '/source-icons/glm.svg' },
-  antigravity: { src: '/source-icons/antigravity.svg' },
-  groq: { src: '/source-icons/groq.svg' },
-  cohere: { src: '/source-icons/cohere.svg' },
-  kimi: { src: '/source-icons/kimi.webp' },
-  vllm: { src: '/source-icons/vllm.svg' },
-  modal: { src: '/source-icons/modal.svg' },
-  sierra: { src: '/source-icons/sierra.svg' },
-  together: { src: '/source-icons/together.svg' },
-  'lilian-weng': { src: '/source-icons/lilian-weng.ico' },
-  'simon-willison': { src: '/source-icons/simon-willison.ico' },
-  metr: { src: '/source-icons/metr.webp' },
-  bair: { src: '/source-icons/bair.ico' },
-  'ahead-of-ai': { src: '/source-icons/ahead-of-ai.webp' },
-  'aws-ml': { src: '/source-icons/aws-ml.webp' },
-  'redwood-research': { src: '/source-icons/redwood-research.webp' },
-  interconnects: { src: '/source-icons/interconnects.webp' },
-  'import-ai': { src: '/source-icons/import-ai.jpg' },
-  'latent-space': { src: '/source-icons/latent-space.webp' },
-  dwarkesh: { src: '/source-icons/dwarkesh.jpg' },
-  coolapk: { src: '/source-icons/coolapk.webp' },
-  hupu: { src: '/source-icons/hupu.webp' },
-  sspai: { src: '/source-icons/sspai.webp' },
-  ifanr: { src: '/source-icons/ifanr.webp' },
-  appinn: { src: '/source-icons/appinn.jpg' },
-  solidot: { src: '/source-icons/solidot.ico' },
-  lifehacker: { src: '/source-icons/lifehacker.webp' },
-  torrentfreak: { src: '/source-icons/torrentfreak.webp' },
-  'daring-fireball': { src: '/source-icons/daring-fireball.webp' },
-  wallstreetcn: { src: '/source-icons/wallstreetcn.webp' },
-  cls: { src: '/source-icons/cls.svg' },
-  jin10: { src: '/source-icons/jin10.webp' },
-  yicai: { src: '/source-icons/yicai.webp' },
-  stcn: { src: '/source-icons/stcn.webp' },
-  fortune: { src: '/source-icons/fortune.webp' },
-  'dl-news': { src: '/source-icons/dl-news.svg' },
-  'marginal-revolution': { src: '/source-icons/marginal-revolution.webp' },
-  ritholtz: { src: '/source-icons/ritholtz.webp' },
-  'abnormal-returns': { src: '/source-icons/abnormal-returns.webp' },
-  'of-dollars-and-data': { src: '/source-icons/of-dollars-and-data.jpg' },
-  unchained: { src: '/source-icons/unchained.webp' },
-  sherwood: { src: '/source-icons/sherwood.webp' },
-  '3dmgame': { src: '/source-icons/3dmgame.svg' },
-  gcores: { src: '/source-icons/gcores.webp' },
-  gamersky: { src: '/source-icons/gamersky.webp' },
-  ali213: { src: '/source-icons/ali213.webp' },
-  indienova: { src: '/source-icons/indienova.svg' },
-  chuapp: { src: '/source-icons/chuapp.webp' },
-  '80lv': { src: '/source-icons/80lv.webp' },
-  'pc-gamer': { src: '/source-icons/pc-gamer.webp' },
-  'xbox-wire': { src: '/source-icons/xbox-wire.webp' },
-  gamelook: { src: '/source-icons/gamelook.webp' },
-  yystv: { src: '/source-icons/yystv.webp' },
-  aftermath: { src: '/source-icons/aftermath.webp' },
-  rpgfan: { src: '/source-icons/rpgfan.webp' },
-  'playstation-lifestyle': { src: '/source-icons/playstation-lifestyle.webp' },
-  overkill: { src: '/source-icons/overkill.webp' },
-  vgc: { src: '/source-icons/vgc.png' }
+const fileIcons = new Map(
+  sheets.flatMap(({ image, ids }) =>
+    ids.map(
+      (id, i) =>
+        [
+          id,
+          {
+            backgroundImage: `url("${image.src}")`,
+            backgroundSize: `100% ${ids.length * 100}%`,
+            backgroundPosition: `center ${(i / Math.max(1, ids.length - 1)) * 100}%`
+          }
+        ] as const
+    )
+  )
+)
+
+const badgeColors: Partial<Record<SignalSourceId, string>> = {
+  lmsys: 'bg-indigo-100 text-indigo-800',
+  allenai: 'bg-teal-100 text-teal-900',
+  liquidai: 'bg-sky-100 text-sky-900'
 }
 
 export function SourceIcon({
@@ -213,13 +137,14 @@ export function SourceIcon({
     )
   }
 
-  const file = fileIcons[source.id]
+  const file = fileIcons.get(source.id)
   if (!file) {
     return (
       <span
         aria-hidden="true"
         className={cn(
-          'inline-flex size-6 shrink-0 items-center justify-center rounded-sm bg-muted font-mono text-[10px] leading-none font-semibold text-muted-foreground ring-1 ring-border/60',
+          'inline-flex size-6 shrink-0 items-center justify-center rounded-sm font-mono text-[9px] leading-none font-semibold ring-1 ring-border/60',
+          badgeColors[source.id] ?? 'bg-muted text-muted-foreground',
           className
         )}
       >
@@ -236,15 +161,7 @@ export function SourceIcon({
         className
       )}
     >
-      <Image
-        alt=""
-        loading="lazy"
-        className="size-full object-contain"
-        height={20}
-        src={file.src}
-        unoptimized
-        width={20}
-      />
+      <span className="size-full bg-no-repeat" style={file} />
     </span>
   )
 }

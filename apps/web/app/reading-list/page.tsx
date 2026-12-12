@@ -9,11 +9,11 @@ import {
   History,
   Trash2
 } from 'lucide-react'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { Tab, TabList, TabPanel, Tabs } from 'react-aria-components'
 import { ActionButton } from '../../components/action-button'
+import { HoverPrefetchLink } from '../../components/hover-prefetch-link'
 import { FormattedDate } from '../../components/site-language'
 import { SiteShell } from '../../components/site-shell'
 import {
@@ -195,13 +195,13 @@ function EmptyState({
       <div className="mb-3">{icon}</div>
       <h2 className="headline-display text-lg font-semibold sm:text-xl">{title}</h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">{description}</p>
-      <Link
+      <HoverPrefetchLink
         href="/"
         className="mt-5 inline-flex min-h-10 items-center gap-1.5 rounded-sm border border-strong bg-secondary px-4 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
       >
         <span>{tCommon('browseAllStories')}</span>
         <ArrowRight className="size-3.5" aria-hidden="true" />
-      </Link>
+      </HoverPrefetchLink>
     </div>
   )
 }
@@ -223,7 +223,7 @@ function SavedItemRow({ item, onRemove }: { item: SavedArticleItem; onRemove: ()
             </time>
           </span>
         </div>
-        <Link
+        <HoverPrefetchLink
           href={item.url}
           className="group inline-flex items-start gap-1.5 text-base font-medium text-foreground transition-colors hover:text-primary sm:text-[1.0625rem]"
         >
@@ -239,7 +239,7 @@ function SavedItemRow({ item, onRemove }: { item: SavedArticleItem; onRemove: ()
               className="mt-1.5 size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
             />
           )}
-        </Link>
+        </HoverPrefetchLink>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 pt-1 sm:pt-0">
@@ -285,7 +285,7 @@ function HistoryItemRow({
             </time>
           </span>
         </div>
-        <Link
+        <HoverPrefetchLink
           href={item.url}
           className="group inline-flex items-start gap-1.5 text-base font-medium text-foreground transition-colors hover:text-primary sm:text-[1.0625rem]"
         >
@@ -301,7 +301,7 @@ function HistoryItemRow({
               className="mt-1.5 size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
             />
           )}
-        </Link>
+        </HoverPrefetchLink>
       </div>
 
       <div className="flex shrink-0 items-center gap-1 pt-1 sm:pt-0">

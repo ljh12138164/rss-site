@@ -9,6 +9,7 @@ import type { EventPage } from '../lib/ai-events'
 import type { AppType } from '../lib/hono-app'
 import { ActionButton } from './action-button'
 import { EventSources } from './event-sources'
+import { HoverPrefetchLink } from './hover-prefetch-link'
 import { FormattedDate } from './site-language'
 
 const api = hc<AppType>('/')
@@ -43,14 +44,12 @@ export function EventTimeline({
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => client.fetchQuery(pageOptions(pageParam)),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: 5 * 60 * 1000,
     initialData: { pages: [initialPage], pageParams: [null] },
     retry: false,
     enabled: !archive
   })
   const cursor = data.pages.at(-1)?.nextCursor
-  useEffect(() => {
-    if (cursor && !isError && !archive) void client.prefetchQuery(pageOptions(cursor))
-  }, [client, cursor, isError, archive])
   useEffect(() => {
     if (
       archive ||
@@ -66,7 +65,7 @@ export function EventTimeline({
         if (entries.some((entry) => entry.isIntersecting))
           void fetchNextPage({ cancelRefetch: false })
       },
-      { rootMargin: '400px' }
+      { rootMargin: '1000px' }
     )
     observer.observe(sentinel.current)
     return () => observer.disconnect()
@@ -79,12 +78,12 @@ export function EventTimeline({
       {!items.length && (
         <div className="rounded-sm border border-border bg-card py-10 text-center">
           <p className="text-sm text-muted-foreground">{t('noPublished')}</p>
-          <Link
+          <HoverPrefetchLink
             className="mt-4 inline-flex min-h-10 items-center text-xs font-medium text-primary hover:underline"
             href="/ai"
           >
             {t('viewAiChannel')}
-          </Link>
+          </HoverPrefetchLink>
         </div>
       )}
       <ol aria-label={t('timelineAria')} className="pt-2">
@@ -116,22 +115,22 @@ export function EventTimeline({
               <div className="rounded-sm border border-border bg-card p-4 transition-colors hover:border-strong sm:p-5">
                 <EventSources sources={event.sources ?? []} />
                 <h2 className="mt-2 text-base font-semibold leading-6 break-words sm:text-lg">
-                  <Link
+                  <HoverPrefetchLink
                     className="hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
                     href={`/ai/events/${event.slug}`}
                   >
                     {event.title}
-                  </Link>
+                  </HoverPrefetchLink>
                 </h2>
                 <p className="mt-2 max-w-3xl text-pretty text-sm leading-6 break-words text-muted-foreground">
                   {event.summary}
                 </p>
-                <Link
+                <HoverPrefetchLink
                   className="mt-3 inline-flex items-center font-mono text-xs font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   href={`/ai/events/${event.slug}`}
                 >
                   {t('detailsAndSources')}
-                </Link>
+                </HoverPrefetchLink>
               </div>
             </div>
           </li>

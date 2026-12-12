@@ -4,7 +4,7 @@ import { hc } from 'hono/client'
 import { Languages, LoaderCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { pairBilingualBlocks } from '../lib/article-bilingual'
 import { looksLikeEnglish } from '../lib/article-language'
 import { readArticleTranslationStream } from '../lib/article-translation-stream'
@@ -89,10 +89,15 @@ export function ArticleTranslation({
     }
   }, [])
 
-  const hasBody = Boolean(
-    contentHtml?.replace(/<[^>]*>/g, '').trim() ||
-      /<(?:img|video|source)\b[^>]*\bsrc="/i.test(contentHtml ?? '')
-  )
+  const { hasBody, originalLang } = useMemo(() => {
+    const text = (contentHtml || summary || title).replace(/<[^>]*>/g, '')
+    return {
+      hasBody: Boolean(
+        contentHtml && (text.trim() || /<(?:img|video|source)\b[^>]*\bsrc="/i.test(contentHtml))
+      ),
+      originalLang: looksLikeEnglish(text) ? 'en' : 'zh-CN'
+    }
+  }, [contentHtml, summary, title])
   const zhihuQa = source === 'zhihu' && contentHtml ? parseZhihuQaContent(contentHtml) : null
 
   function handleModeChange(next: ReadingMode) {
@@ -161,9 +166,6 @@ export function ArticleTranslation({
   const isChinese = translationEnabled && mode === 'chinese' && Boolean(activeTranslation)
 
   const displayedTitle = isChinese && activeTranslation ? activeTranslation.title || title : title
-  const originalLang = looksLikeEnglish((contentHtml || summary || title).replace(/<[^>]*>/g, ''))
-    ? 'en'
-    : 'zh-CN'
   const titleLang = /\p{Script=Han}/u.test(title)
     ? 'zh-CN'
     : /[A-Za-z]/.test(title)
