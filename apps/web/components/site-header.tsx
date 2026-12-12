@@ -222,27 +222,16 @@ function RailContent({
             {tNav('rssFeed')}
           </a>
         </nav>
-        <nav
-          aria-label={tNav('ecosystemLinks')}
-          className="mt-1.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground"
-        >
+        <div className="mt-1.5 border-t border-border/60 pt-2 text-center">
           <a
-            href="https://blog.ljhboard.cn/"
+            href="https://beian.miit.gov.cn/"
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-7 inline-flex items-center truncate hover:text-primary"
+            className="inline-flex min-h-7 items-center text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {tNav('blog')}
+            浙ICP备2026067260号-1
           </a>
-          <a
-            href="https://token.ljhboard.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-7 inline-flex items-center truncate hover:text-primary"
-          >
-            {tNav('tokenPaper')}
-          </a>
-        </nav>
+        </div>
       </footer>
     </div>
   )
