@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-12 侧栏备案入口
+
+- [feat/sidebar-icp](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fsidebar-icp) → master。侧栏和移动菜单改用主站备案链接，待审阅发布。见[开发记录](docs/development/sidebar-icp.md)。
+
 ## 2026-12-12 新闻站发布包流式解压
 
 - [feat/stream-release-bundle](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fstream-release-bundle) → master。本地验证通过，待 CI 和审阅。见[开发记录](docs/development/stream-release-bundle.md)与[下一轮发布验收](docs/roadmaps/stream-release-bundle.md)。
