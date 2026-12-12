@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-13 文章详情首屏
+
+- [PR #170](https://github.com/ljh12138164/rss-site/pull/170) 一并降低六个频道的详情渲染开销。待合并后抽查线上正文与 canonical，见[详情验证记录](docs/development/article-render-cost.md)。
+
 ## 2026-12-13 侧栏切换与服务器请求量
 
 - [feat/sidebar-content-speed](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fsidebar-content-speed) → master。目标为缩短内容等待并减少后台请求。待审阅，发布后在公网按[验证记录](docs/development/sidebar-content-speed.md)复测。

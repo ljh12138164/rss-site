@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { convert } from 'html-to-text'
 import { ArrowUpRight } from 'lucide-react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -13,6 +12,7 @@ import {
   parseArticleIdFromSlug
 } from '../lib/article-route'
 import { ARTICLE_SUMMARY_VERSION } from '../lib/article-summary-result'
+import { articleSummaryText, hasSummaryLength } from '../lib/article-summary-text'
 import { bilibiliPlayerUrl, hasBilibiliDescription } from '../lib/bilibili-video'
 import { isSafeExternalImageUrl } from '../lib/image-proxy'
 import {
@@ -40,6 +40,11 @@ import { SourceIcon } from './source-icon'
 
 export type ArticlePageProps = { params: Promise<{ source: string; slug: string }> }
 const loadArticle = cache(getNewsArticle)
+// Metadata and the reader share the sanitized HTML only within this render.
+const articleBody = cache((article: SignalArticle, section: string) =>
+  article.contentHtml ? renderArticleContent(article.contentHtml, article.url, section) : ''
+)
+
 function articleCanBeIndexed(article: SignalArticle) {
   return article.isIndexable === true && canIndexArticleSource(article.source)
 }
@@ -76,7 +81,7 @@ export async function articleMetadata(props: ArticlePageProps, section: string):
   const path = createArticlePath(article.source, article.title, article.id)
   const description = articleDescription(
     article.summary,
-    article.summary?.trim() ? '' : renderArticleContent(article.contentHtml ?? '', article.url)
+    article.summary?.trim() ? '' : articleBody(article, section)
   )
   const modifiedAt = article.contentUpdatedAt ?? article.lastSeenAt
   return {
@@ -109,25 +114,17 @@ export function ArticleReader({
   if (!entry) return null
   const section = entry.section
   const isBilibili = source.id === 'bilibili'
-  const renderedBody = article.contentHtml
-    ? renderArticleContent(article.contentHtml, article.url, section.id)
-    : ''
-  const summaryTextOptions = {
-    wordwrap: false as const,
-    selectors: [
-      { selector: 'a', options: { ignoreHref: true } },
-      { selector: 'img', format: 'skip' }
-    ]
-  }
-  const bodyText = convert(renderedBody, summaryTextOptions).trim()
+  const renderedBody = articleBody(article, section.id)
+  const bodyText = articleSummaryText(renderedBody)
   const body = isBilibili && !hasBilibiliDescription(bodyText) ? '' : renderedBody
   const summary = isBilibili && !hasBilibiliDescription(article.summary) ? null : article.summary
   const canTranslate = looksLikeEnglish(`${article.title}\n${body || summary || ''}`)
-  const summaryText = (body ? bodyText : '') || convert(summary ?? '', summaryTextOptions).trim()
-  const canSummarize = Array.from(summaryText.replace(/\s/g, '')).length >= 200
-  const summaryKey = `${ARTICLE_SUMMARY_VERSION}:${source.id}:${article.id}:${createHash('sha256')
-    .update(JSON.stringify([article.title, body, article.summary]))
-    .digest('hex')}`
+  const summaryText = (body ? bodyText : '') || articleSummaryText(summary)
+  const summaryKey = hasSummaryLength(summaryText)
+    ? `${ARTICLE_SUMMARY_VERSION}:${source.id}:${article.id}:${createHash('sha256')
+        .update(JSON.stringify([article.title, body, article.summary]))
+        .digest('hex')}`
+    : null
   const displayAuthor = isPlaceholderZhihuAuthor(source.id, article.author) ? null : article.author
   const modifiedAt = article.contentUpdatedAt ?? article.lastSeenAt
   const canonical = optionalCanonical(createArticlePath(article.source, article.title, article.id))
@@ -222,7 +219,7 @@ export function ArticleReader({
             }
             canTranslate={canTranslate}
             summaryControl={
-              canSummarize ? (
+              summaryKey ? (
                 <ArticleSummary
                   key={summaryKey}
                   cacheKey={summaryKey}

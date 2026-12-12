@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, opendir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { convert } from 'html-to-text'
 import type { TransactionSql } from 'postgres'
 import { RETENTION_DAYS } from '../../../server/api/src/setup/cron'
 import { renderArticleContent } from './article-content'
+import { articleSummaryText, hasSummaryLength } from './article-summary-text'
 import { getBusinessDatabase } from './business-db'
 import {
   decideNews,
@@ -243,21 +243,13 @@ async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefi
   if (!job) return
 
   try {
-    const toText = (html: string) =>
-      convert(renderArticleContent(html, job.url, 'news'), {
-        wordwrap: false,
-        selectors: [
-          { selector: 'a', options: { ignoreHref: true } },
-          { selector: 'img', format: 'skip' }
-        ]
-      }).trim()
+    const toText = (html: string) => articleSummaryText(renderArticleContent(html, job.url, 'news'))
     const body = toText(job.content_html ?? '')
     const basis = body ? 'content' : 'excerpt'
     const text = (body || toText(job.summary ?? '')).slice(0, 4500)
-    const result =
-      Array.from(text.replace(/\s/g, '')).length >= 200
-        ? await summarizeNews(job.title, text, basis, signal)
-        : null
+    const result = hasSummaryLength(text)
+      ? await summarizeNews(job.title, text, basis, signal)
+      : null
     const saved = await sql`update private.news_article_summaries set finished=true, failures=0,
       result=${result ? JSON.stringify(result) : null}::text::jsonb
       where article_id=${job.id} and revision=${job.revision} returning article_id`
