@@ -173,61 +173,57 @@ async function candidatesFor(input: Job, unit: Float32Array) {
   return candidates
 }
 
-async function repairCachedVectors(deadline: number) {
+const REPAIR_PAGE_SIZE = 512
+
+async function repairCachedVectors(after: string | null) {
   const sql = getBusinessDatabase().client
-  let repaired = 0
-  let cursor: { reported_at: string | Date; id: string } | null = null
-  while (Date.now() < deadline - BATCH_MIN_REMAINING_MS) {
-    const rows: Pick<NewsInput, 'id' | 'version' | 'title' | 'excerpt' | 'reported_at'>[] =
-      await sql<Pick<NewsInput, 'id' | 'version' | 'title' | 'excerpt' | 'reported_at'>[]>`
-      select i.id,i.version::text,i.title,i.excerpt,i.reported_at
-      from private.news_event_inputs i
-      where i.status in ('single','review','approved','dismissed')
-        and i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
-        and not exists(select from private.news_event_vectors v where v.input_id=i.id and v.version=i.version)
-        ${cursor ? sql`and (i.reported_at,i.id)>(${cursor.reported_at},${cursor.id}::uuid)` : sql``}
-      order by i.reported_at,i.id limit 500`
-    if (!rows.length) break
-    const restored: { input_id: string; version: string; cache_key: string }[] = []
-    for (const row of rows) {
-      const key = vectorCacheKey(row)
-      if (await readVector(key))
-        restored.push({ input_id: row.id, version: row.version, cache_key: key })
-    }
-    if (!restored.length) break
-    const saved = await sql<{ input_id: string }[]>`
-      insert into private.news_event_vectors(input_id,version,cache_key)
-      select r.input_id,r.version,r.cache_key
-      from jsonb_to_recordset(${JSON.stringify(restored)}::text::jsonb)
-        as r(input_id uuid,version bigint,cache_key text)
-      join private.news_event_inputs i on i.id=r.input_id and i.version=r.version
-      on conflict(input_id) do update set cache_key=excluded.cache_key,version=excluded.version,seq=default
-      where news_event_vectors.version<>excluded.version
-      returning input_id`
-    repaired += saved.length
-    if (rows.length < 500) break
-    cursor = rows[rows.length - 1]
+  // Bound inputs, not gaps: a healthy index otherwise scans all history to find zero gaps.
+  const page = await sql<{ id: string; missing: boolean }[]>`
+    select i.id, (select v.version from private.news_event_vectors v where v.input_id=i.id)
+      is distinct from i.version as missing
+    from private.news_event_inputs i
+    where i.status in ('single','review','approved','dismissed')
+      and i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+      ${after ? sql`and i.id > ${after}::uuid` : sql``}
+    order by i.id limit ${REPAIR_PAGE_SIZE}`
+  const next = page.length === REPAIR_PAGE_SIZE ? page[page.length - 1].id : null
+  const missing = page.filter((row) => row.missing).map((row) => row.id)
+  const pending: NewsInput[] = []
+  if (!missing.length) return { next, pending, repaired: 0 }
+
+  const rows = await sql<NewsInput[]>`
+    select id,version::text,title,excerpt,url,reported_at from private.news_event_inputs
+    where id in ${sql(missing)} and status in ('single','review','approved','dismissed')
+      and reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
+    order by id`
+  const restored: { input_id: string; version: string; cache_key: string }[] = []
+  for (const row of rows) {
+    const key = vectorCacheKey(row)
+    if (await readVector(key))
+      restored.push({ input_id: row.id, version: row.version, cache_key: key })
+    else pending.push(row)
   }
-  return repaired
+  if (!restored.length) return { next, pending, repaired: 0 }
+  const saved = await sql<{ input_id: string }[]>`
+    insert into private.news_event_vectors(input_id,version,cache_key)
+    select r.input_id,r.version,r.cache_key
+    from jsonb_to_recordset(${JSON.stringify(restored)}::text::jsonb)
+      as r(input_id uuid,version bigint,cache_key text)
+    join private.news_event_inputs i on i.id=r.input_id and i.version=r.version
+    on conflict(input_id) do update set cache_key=excluded.cache_key,version=excluded.version,seq=default
+    where news_event_vectors.version<>excluded.version
+    returning input_id`
+  return { next, pending, repaired: saved.length }
 }
 
-async function repairVector(signal: AbortSignal) {
+async function repairVector(row: NewsInput, signal: AbortSignal) {
   const sql = getBusinessDatabase().client
-  const [row] = await sql<
-    NewsInput[]
-  >`select i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at
-    from private.news_event_inputs i where i.status in ('single','review','approved','dismissed')
-    and i.reported_at >= now() - ${NEWS_EVENT_WINDOW_DAYS} * interval '1 day'
-    and not exists(select from private.news_event_vectors v where v.input_id=i.id and v.version=i.version)
-    order by i.reported_at,i.id limit 1`
-  if (!row) return false
   const { key } = await cachedEmbedding(row, signal)
   await sql`insert into private.news_event_vectors(input_id,version,cache_key)
     select id,version,${key} from private.news_event_inputs
     where id=${row.id} and version=${row.version}
     on conflict(input_id) do update set cache_key=excluded.cache_key,version=excluded.version,seq=default
     where news_event_vectors.version<>excluded.version`
-  return true
 }
 
 async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefined> {
@@ -274,8 +270,15 @@ async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefi
   }
 }
 
-async function processTimeline(signal: AbortSignal): Promise<WorkOutcome | undefined> {
-  if (await repairVector(signal)) return 'repaired'
+async function processTimeline(
+  signal: AbortSignal,
+  pending: NewsInput[]
+): Promise<WorkOutcome | undefined> {
+  if (pending.length) {
+    await repairVector(pending[0], signal)
+    pending.shift()
+    return 'repaired'
+  }
   const input = await claimNews()
   if (!input) return
 
@@ -340,17 +343,18 @@ export async function processNewsEventBatch() {
   }
   const owner = randomUUID()
   // Lease coordination outside any database transaction so model calls never pin connections or vacuum.
-  const [lease] = await sql<{ owner: string }[]>`
+  const [lease] = await sql<{ repair_after: string | null }[]>`
     update private.news_event_worker_lease
     set owner=${owner}, lease_until=now()+${NEWS_WORKER_LEASE_MINUTES} * interval '1 minute'
     where singleton and (lease_until is null or lease_until<=now())
-    returning owner`
+    returning repair_after`
   if (!lease) return totals
 
   try {
     const deadline = Date.now() + BATCH_ENTRY_BUDGET_MS
     Object.assign(totals, await replayStoredSuggestions())
-    totals.repaired += await repairCachedVectors(deadline)
+    const repair = await repairCachedVectors(lease.repair_after)
+    totals.repaired = repair.repaired
     for (
       let count = 0;
       count < 8 && (count === 0 || Date.now() < deadline - BATCH_MIN_REMAINING_MS);
@@ -366,16 +370,24 @@ export async function processNewsEventBatch() {
       const signal = AbortSignal.timeout(ITEM_TIMEOUT_MS)
       let runSummary = summaryNext
       summaryNext = !runSummary
-      let outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
+      let outcome = await (runSummary
+        ? processSummary(signal)
+        : processTimeline(signal, repair.pending))
       if (!outcome) {
         runSummary = !runSummary
         summaryNext = !runSummary
-        outcome = await (runSummary ? processSummary(signal) : processTimeline(signal))
+        outcome = await (runSummary
+          ? processSummary(signal)
+          : processTimeline(signal, repair.pending))
       }
       if (!outcome) break
       if (outcome === 'advanced') totals.completed++
       if (outcome !== 'skipped') totals[outcome]++
       if (outcome === 'retries') break
+    }
+    if (!repair.pending.length) {
+      await sql`update private.news_event_worker_lease set repair_after=${repair.next}
+        where singleton and owner=${owner}`
     }
     return totals
   } finally {

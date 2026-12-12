@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-12 ECS 读盘减负
+
+- [PR #165](https://github.com/ljh12138164/rss-site/pull/165)（feat/reduce-ecs-io → master）已提交。向量缺失检查改为每批 512 条、跨批续跑，错峰调度并降低图片和探针开销。本地类型、测试和数据库验证通过。待 CI 与审阅后低峰发布，按[验收清单](docs/roadmaps/reduce-ecs-io.md)复核积压、换页和健康接口。见[开发记录](docs/development/reduce-ecs-io.md)。
+
 ## 2026-12-11 修复全频道向量化写入超时、收紧 60 天窗口并协同优化全站 SEO/GEO
 
 - 分支 `feat/fix-search-embeddings-timeout`，目标 `master`（基于 `origin/master` `4beca9b`），见 [开发记录](docs/development/fix-search-embeddings-timeout.md)。针对生产库 `statement_timeout` 超时与 1.68 GB 小内存 ECS 边界，已完成：`042` 迁移补充队头覆盖索引与 `article_embedding_worker_lease` 租约锁；将向量计算与保留窗口收紧至 60 天、upsert 拆分为 8 条/事务并放宽局部事务超时至 30s；微调 `compose.yaml` Postgres 至 `96MB` `shared_buffers` / `384m` 上限；同 PR 同步完成全站 SEO/GEO 优化（将跨站链接文本从 `OpenPick` 更新为 `软架 SoftRack` / `SoftRack`，在 [seo.ts](apps/web/lib/seo.ts) 增加半角标题宽度截断与摘要规整，并重构首页及 `/ai`、`/technology`、`/games`、`/finance`、`/news`、`/social`、`/daily`、`/github`、`/leaderboard`、`/skills`、`/about` 元数据）。
