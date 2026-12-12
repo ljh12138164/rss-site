@@ -12,8 +12,9 @@ vi.mock('next/link', () => ({
     prefetch,
     href,
     children,
+    onNavigate: _onNavigate,
     ...rest
-  }: ComponentProps<'a'> & { prefetch?: boolean | 'auto' | null }) => {
+  }: ComponentProps<'a'> & { onNavigate?: unknown; prefetch?: boolean | 'auto' | null }) => {
     return (
       <a href={href} data-prefetch={String(prefetch)} {...rest}>
         {children}
@@ -41,6 +42,13 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
+function startIntent(anchor: HTMLAnchorElement | null | undefined, type: string) {
+  if (type === 'focusin') anchor?.focus()
+  else if (type === 'mousemove')
+    anchor?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 4 }))
+  else anchor?.dispatchEvent(new Event(type, { bubbles: true }))
+}
+
 async function waitForIntent() {
   await act(async () => {
     vi.advanceTimersByTime(200)
@@ -59,9 +67,9 @@ it.each(['mouseout', 'click', 'touchcancel', 'focusout'])(
     })
     const anchor = container.querySelector('a')
     const start =
-      end === 'touchcancel' ? 'touchstart' : end === 'focusout' ? 'focusin' : 'mouseover'
+      end === 'touchcancel' ? 'touchstart' : end === 'focusout' ? 'focusin' : 'mousemove'
     await act(async () => {
-      anchor?.dispatchEvent(new Event(start, { bubbles: true }))
+      startIntent(anchor, start)
     })
     await act(async () => {
       vi.advanceTimersByTime(150)
@@ -92,6 +100,11 @@ it('disables automatic viewport prefetch and prefetches only on hover', async ()
     anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
   })
   await waitForIntent()
+  expect(anchor?.dataset.prefetch).toBe('false')
+  await act(async () => {
+    startIntent(anchor, 'mousemove')
+  })
+  await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('null')
   expect(onMouseEnter).toHaveBeenCalledTimes(1)
   await act(async () => {
@@ -101,8 +114,8 @@ it('disables automatic viewport prefetch and prefetches only on hover', async ()
 })
 
 it.each([
-  ['mouseover', 'mouseout'],
-  ['mouseover', 'click'],
+  ['mousemove', 'mouseout'],
+  ['mousemove', 'click'],
   ['focusin', 'focusout'],
   ['touchstart', 'touchcancel']
 ])('enables full channel prefetch on %s until %s', async (start, end) => {
@@ -116,7 +129,7 @@ it.each([
   const anchor = container.querySelector('a')
   expect(anchor?.dataset.prefetch).toBe('false')
   await act(async () => {
-    anchor?.dispatchEvent(new Event(start, { bubbles: true }))
+    startIntent(anchor, start)
   })
   await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('true')
@@ -138,7 +151,7 @@ it('does not transfer focus intent to another destination', async () => {
   })
   const anchor = container.querySelector('a')
   await act(async () => {
-    anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    startIntent(anchor, 'focusin')
   })
   expect(onFocus).toHaveBeenCalledTimes(1)
   await waitForIntent()
@@ -160,8 +173,8 @@ it.each(['page', 'date'] as const)('skips prefetching for aria-current=%s', asyn
 
   const anchor = container.querySelector('a')
   await act(async () => {
-    anchor?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    anchor?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    startIntent(anchor, 'mousemove')
+    startIntent(anchor, 'focusin')
   })
   await waitForIntent()
   expect(anchor?.dataset.prefetch).toBe('false')
@@ -195,12 +208,12 @@ it('disables viewport prefetch across SourceNavigation tabs and prefetches inact
   )
 
   await act(async () => {
-    activeLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    startIntent(activeLink, 'mousemove')
   })
 
   await act(async () => {
-    allLink?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
-    inactiveLink?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    startIntent(allLink, 'mousemove')
+    startIntent(inactiveLink, 'focusin')
   })
   await waitForIntent()
   expect(activeLink?.dataset.prefetch).toBe('false')

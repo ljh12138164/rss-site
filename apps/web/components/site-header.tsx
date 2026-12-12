@@ -19,8 +19,9 @@ import {
 } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Dialog, Heading, Modal, ModalOverlay } from 'react-aria-components'
+import { loadNavigationHints } from '../lib/navigation-hints'
 import { useReadingList } from '../lib/reading-list'
 import { TRANSIT_LINES } from '../lib/transit-lines'
 import { cn } from '../lib/utils'
@@ -241,6 +242,7 @@ function RailContent({
 }
 
 export function TransitSidebar() {
+  useEffect(loadNavigationHints, [])
   const tCommon = useTranslations('common')
   const pathname = usePathname()
   const { savedCount } = useReadingList()

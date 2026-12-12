@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { writeNavigationHints } from './navigation-hints.mjs'
 
 export const PLACEHOLDER = '__EARLY_HINTS_LINK_PLACEHOLDER__'
 export const DEFAULT_SOURCE =
@@ -113,7 +114,7 @@ const isDirectRun =
 
 if (isDirectRun) {
   const dotNext = path.resolve(process.argv[2] || path.join(process.cwd(), '.next'))
-  injectEarlyHints(dotNext).catch((err) => {
+  Promise.all([injectEarlyHints(dotNext), writeNavigationHints(dotNext)]).catch((err) => {
     console.error('[early-hints] Failed to inject early hints:', err)
     process.exit(1)
   })

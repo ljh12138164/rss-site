@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { type ComponentProps, useEffect, useState } from 'react'
+import { preloadNavigation } from '../lib/navigation-hints'
 
 type HoverPrefetchLinkProps = Omit<ComponentProps<typeof Link>, 'href' | 'prefetch'> & {
   href: string
@@ -36,13 +37,18 @@ export function HoverPrefetchLink({
       {...props}
       href={href}
       prefetch={prefetch}
+      onNavigate={(event) => {
+        props.onNavigate?.(event)
+        if (href !== window.location.pathname) preloadNavigation(href)
+      }}
       onClick={(event) => {
         cancel()
         props.onClick?.(event)
       }}
-      onMouseEnter={(event) => {
-        setIntent(href)
-        props.onMouseEnter?.(event)
+      onMouseMove={(event) => {
+        // Closing a drawer can place a link under a stationary cursor.
+        if (event.movementX || event.movementY) setIntent(href)
+        props.onMouseMove?.(event)
       }}
       onMouseLeave={(event) => {
         cancel()
