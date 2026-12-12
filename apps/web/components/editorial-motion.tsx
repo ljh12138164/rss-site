@@ -1,29 +1,6 @@
 'use client'
 
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { type ReactNode, useEffect, useRef } from 'react'
-
-let scrollTriggerReady = false
-function ensureScrollTrigger() {
-  if (
-    scrollTriggerReady ||
-    typeof window === 'undefined' ||
-    typeof window.matchMedia !== 'function'
-  )
-    return false
-  gsap.registerPlugin(ScrollTrigger)
-  scrollTriggerReady = true
-  return true
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 export function EditorialMotion({
   children,
@@ -38,60 +15,49 @@ export function EditorialMotion({
 
   useEffect(() => {
     const root = rootRef.current
-    if (!root || typeof window === 'undefined' || prefersReducedMotion()) return
-    const hasScrollTrigger = ensureScrollTrigger()
+    if (
+      !root?.animate ||
+      !window.IntersectionObserver ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return
 
-    const ctx = gsap.context(() => {
-      const heroItems = root.querySelectorAll<HTMLElement>('[data-motion="hero-stagger"]')
-      if (heroItems.length) {
-        gsap.from(heroItems, {
-          y: 8,
-          opacity: 0,
-          duration: 0.38,
-          stagger: 0.035,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity'
-        })
-      }
-
-      if (hasScrollTrigger) {
-        for (const group of root.querySelectorAll<HTMLElement>('[data-motion="bento-grid"]')) {
-          const items = group.querySelectorAll<HTMLElement>('[data-motion="bento-item"]')
-          if (!items.length) continue
-          gsap.from(items, {
-            y: 10,
-            opacity: 0,
-            duration: 0.4,
-            stagger: 0.04,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: group,
-              start: 'top 90%',
-              once: true
-            }
-          })
+    const animations: Animation[] = []
+    function reveal(el: Element, delay: number) {
+      animations.push(
+        el.animate(
+          [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          { duration: 380, delay, easing: 'cubic-bezier(.17,.84,.44,1)', fill: 'backwards' }
+        )
+      )
+    }
+    root.querySelectorAll('[data-motion="hero-stagger"]').forEach((el, i) => {
+      reveal(el, i * 35)
+    })
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue
+          const el = entry.target
+          observer.unobserve(el)
+          if (el.matches('[data-motion="bento-grid"]')) {
+            el.querySelectorAll('[data-motion="bento-item"]').forEach((item, i) => {
+              reveal(item, i * 40)
+            })
+          } else if (entry.boundingClientRect.top > window.innerHeight * 0.5) reveal(el, 0)
         }
-
-        for (const el of root.querySelectorAll<HTMLElement>('[data-motion="reveal"]')) {
-          gsap.from(el, {
-            y: 10,
-            opacity: 0,
-            duration: 0.42,
-            ease: 'power3.out',
-            clearProps: 'transform,opacity',
-            scrollTrigger: {
-              trigger: el,
-              start: 'top 92%',
-              once: true
-            }
-          })
-        }
-      }
-    }, root)
-
+      },
+      { rootMargin: '0px 0px -8% 0px' }
+    )
+    root.querySelectorAll('[data-motion="reveal"], [data-motion="bento-grid"]').forEach((el) => {
+      observer.observe(el)
+    })
     return () => {
-      ctx.revert()
+      observer.disconnect()
+      for (const animation of animations) animation.cancel()
     }
   }, [])
 
@@ -109,11 +75,6 @@ export function ReadingProgressBar({ targetId = 'article-body-root' }: { targetI
     const bar = barRef.current
     if (!bar || typeof window === 'undefined') return
 
-    const reduced = prefersReducedMotion()
-    const setProgress = reduced
-      ? null
-      : gsap.quickTo(bar, 'scaleX', { duration: 0.16, ease: 'power2.out' })
-
     const update = () => {
       const target = document.getElementById(targetId)
       if (!target) {
@@ -124,8 +85,7 @@ export function ReadingProgressBar({ targetId = 'article-body-root' }: { targetI
       const total = Math.max(1, target.offsetHeight - window.innerHeight * 0.65)
       const scrolled = Math.max(0, -rect.top + window.innerHeight * 0.2)
       const ratio = Math.max(0, Math.min(1, scrolled / total))
-      if (setProgress) setProgress(ratio)
-      else bar.style.transform = `scaleX(${ratio})`
+      bar.style.transform = `scaleX(${ratio})`
     }
 
     update()
@@ -142,7 +102,10 @@ export function ReadingProgressBar({ targetId = 'article-body-root' }: { targetI
       aria-hidden="true"
       className="pointer-events-none fixed inset-x-0 top-14 z-20 h-[2px] bg-transparent"
     >
-      <div ref={barRef} className="h-full w-full origin-left scale-x-0 bg-primary/90" />
+      <div
+        ref={barRef}
+        className="h-full w-full origin-left scale-x-0 bg-primary/90 motion-safe:transition-transform motion-safe:duration-150"
+      />
     </div>
   )
 }

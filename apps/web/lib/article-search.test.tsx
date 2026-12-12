@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { Highlight } from '../components/article-search'
+import { Highlight } from '../components/article-search-panel'
 import { searchExcerpt, searchFilter, searchValidation } from './article-search'
 
 describe('article search', () => {
