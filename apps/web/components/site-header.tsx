@@ -235,14 +235,6 @@ function RailContent({
             {tNav('blog')}
           </a>
           <a
-            href="https://software.ljhboard.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-7 inline-flex items-center truncate hover:text-primary"
-          >
-            {tNav('openPick')}
-          </a>
-          <a
             href="https://token.ljhboard.cn/"
             target="_blank"
             rel="noopener noreferrer"

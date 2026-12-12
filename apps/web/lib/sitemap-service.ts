@@ -44,8 +44,13 @@ const articleSources = sql.join(
 
 async function activeArticleShards(): Promise<number[]> {
   const rows = await readBusinessRows<{ shard: number }>(sql`
-    select distinct (get_byte(uuid_send(id), 0) / 4 + 1)::int as shard
-    from signal_articles where is_indexable=true and source in (${articleSources})
+    select n + 1 as shard
+    from generate_series(0, ${ARTICLE_SHARDS - 1}::int) as ranges(n)
+    where exists (
+      select 1 from signal_articles where is_indexable=true and source in (${articleSources})
+        and id >= (lpad(to_hex(n * 4), 2, '0') || repeat('0', 30))::uuid
+        and id <= (lpad(to_hex(n * 4 + 3), 2, '0') || repeat('f', 30))::uuid
+    )
     order by shard`)
   return rows.map(({ shard }) => shard)
 }

@@ -1,6 +1,93 @@
 #!/usr/bin/env bash
 set -euo pipefail
 STACK=/opt/stacks/rss-site
+# The original host accepts exactly six files. The bundled post-health hook
+# calls this mode on the incoming script, including on the first upgrade.
+if [[ ${1:-} == --sync-news-cache ]]; then
+  NGINX=/www/server/nginx/sbin/nginx
+  VHOST=/www/server/panel/vhost/nginx
+  EXT="$VHOST/extension/news.ljhboard.cn"
+  grep -Fq "include $EXT/*.conf;" "$VHOST/news.ljhboard.cn.conf"
+  exec 8>/run/lock/ljhboard-nginx.lock
+  flock -w 30 8
+  TEMP=$(mktemp -d /tmp/news-cache.XXXXXX)
+  trap 'rm -rf "$TEMP"' EXIT
+  cat > "$TEMP/00-news-cache.conf" <<'HTTP'
+# Cache only anonymous canonical reads. The raw URI excludes query strings and encodings.
+proxy_cache_path /var/cache/news-public levels=1:2 keys_zone=news_public:1m inactive=6h max_size=64m use_temp_path=off;
+map "$request_method:$scheme:$http_host:$request_uri:$http_cookie$http_authorization$http_range$http_upgrade$http_rsc$http_next_router_state_tree$http_next_router_prefetch$http_next_router_segment_prefetch$http_next_url$http_next_action$http_x_middleware_prefetch$http_x_nextjs_data" $news_skip {
+    default 1;
+    "~^(GET|HEAD):https:news[.]ljhboard[.]cn:/(games|finance|daily|ai|news|technology|social|github|ai/events|news/events|sitemap[.]xml|sitemap/shard-[0-9]+[.]xml)?:$" 0;
+}
+# Fail closed when the application changes cache policy, status or representation.
+map "$upstream_status:$upstream_http_cache_control:$upstream_http_content_type" $news_reject {
+    default 1;
+    "~^200:public, max-age=[0-9]+, s-maxage=[0-9]+, stale-while-revalidate=[0-9]+:(text/html|application/xml)(;.*)?$" 0;
+}
+HTTP
+  cat > "$TEMP/news-cache.inc" <<'PROXY'
+proxy_pass http://127.0.0.1:18104;
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_buffering on;
+proxy_cache news_public;
+proxy_cache_key "$scheme://$host$request_uri";
+proxy_cache_bypass $news_skip;
+proxy_no_cache $news_skip $news_reject $upstream_http_set_cookie;
+# Only the explicit public policy above can be stored. Keep client headers intact.
+proxy_ignore_headers Cache-Control Expires;
+proxy_cache_valid 200 5s;
+proxy_cache_lock on;
+proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
+PROXY
+  cat > "$TEMP/news-cache.conf" <<'LOCATIONS'
+location = / { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /games { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /finance { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /daily { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /ai { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /news { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /technology { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /social { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /github { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /ai/events { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /news/events { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location = /sitemap.xml { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+location ^~ /sitemap/ { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
+LOCATIONS
+  files=("$VHOST/00-news-cache.conf" "$EXT/news-cache.inc" "$EXT/news-cache.conf")
+  changed=()
+  for file in "${files[@]}"; do
+    cmp -s "$TEMP/${file##*/}" "$file" || changed+=("$file")
+  done
+  if (( ${#changed[@]} )); then
+    backup=$(mktemp -d "$STACK/nginx-backup.XXXXXX")
+    for file in "${changed[@]}"; do
+      if test -e "$file"; then cp -p "$file" "$backup/"; fi
+    done
+    restore_cache() {
+      for file in "${changed[@]}"; do
+        if test -f "$backup/${file##*/}"; then
+          cp -p "$backup/${file##*/}" "$file"
+        else
+          rm -f "$file"
+        fi
+      done
+      "$NGINX" -t && "$NGINX" -s reload
+      exit 1
+    }
+    for file in "${changed[@]}"; do
+      install -m 644 "$TEMP/${file##*/}" "$file" || restore_cache
+    done
+    "$NGINX" -t || restore_cache
+    "$NGINX" -s reload || restore_cache
+  fi
+  exit 0
+fi
 TAG=${1:-}
 [[ $# -eq 1 && "$TAG" =~ ^sha-[0-9a-f]{40}$ ]] || exit 2
 test -f "$STACK/runtime.env"
@@ -80,6 +167,13 @@ write_tag "$TAG"
 # The release bundle carries database and runtime support images so the host needs no registry access.
 docker image inspect redis:7.4-alpine >/dev/null
 docker image inspect darthsim/imgproxy:v4.0.25 >/dev/null
+# Seed anonymous responses before replacing the single web container.
+if [[ -n "$PREVIOUS" ]]; then
+  for path in '' sitemap.xml daily ai games finance news technology; do
+    curl -H 'Accept-Encoding: gzip, br' --noproxy '*' --resolve news.ljhboard.cn:443:127.0.0.1 -kfsS --max-time 4 \
+      "https://news.ljhboard.cn/$path" -o /dev/null || echo "Cache warmup skipped: /$path" >&2
+  done
+fi
 docker compose --project-directory "$STACK" up -d --pull never postgres web
 healthy
 # Failure rolls the application and database image back together. SQL changes are additive.

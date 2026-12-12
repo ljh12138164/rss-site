@@ -20,10 +20,14 @@ vi.mock('../lib/business-db', () => ({
     const query = new PgDialect().sqlToQuery(statement)
     read(query.sql)
     if (fail) throw new Error('database offline')
-    if (query.sql.includes('get_byte'))
+    if (query.sql.includes('generate_series')) {
+      expect(query.sql).toMatch(/where exists/i)
+      expect(query.sql).toMatch(/id >= .*::uuid/)
+      expect(query.sql).toMatch(/id <= .*::uuid/)
       return [...new Set(articleIds.map((id) => 1 + (parseInt(id.slice(0, 2), 16) >> 2)))].map(
         (shard) => ({ shard })
       )
+    }
     if (query.sql.includes('from ai_events'))
       return [{ id: 'a', slug: 'ai-event', updated_at: '2026-11-04T00:00:00Z' }]
     if (query.sql.includes('from skill_details'))

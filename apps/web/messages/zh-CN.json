@@ -61,7 +61,6 @@
     "privacy": "隐私",
     "ecosystemLinks": "站群矩阵",
     "blog": "博客",
-    "openPick": "软架 SoftRack",
     "tokenPaper": "Token",
     "rssFeed": "RSS",
     "openChannelMenu": "打开频道目录",
@@ -110,14 +109,14 @@
       "shortTitle": "财经",
       "pageTitle": "财经",
       "mcpTitle": "财经热点",
-      "description": "市场快讯、商业新闻、宏观分析与财经媒体的当前热点"
+      "description": "从财联社、金十数据看市场快讯，跟进公司消息和宏观政策。"
     },
     "games": {
       "title": "游戏",
       "shortTitle": "游戏",
       "pageTitle": "游戏",
       "mcpTitle": "游戏动态",
-      "description": "游戏媒体、深度评论、独立游戏与主机平台动态"
+      "description": "看机核和游民星空的新作资讯，或从 indienova 追踪独立游戏开发。"
     },
     "skills": {
       "title": "Skills 排行榜",

@@ -4,7 +4,7 @@ import { optionalCanonical } from './site-url'
 
 export const SITE_NAME = '今日热点'
 export const SITE_ALTERNATE_NAME = 'AI 热榜'
-export const SITE_HOME_TITLE = '今日热点（AI热榜）- 全球AI科技、财经热点与每日早报'
+export const SITE_HOME_TITLE = '今日热点 - AI 热榜、科技新闻与财经快讯'
 export const SITE_DESCRIPTION =
   '今日热点（AI 热榜）汇集 AI 官方动态、科技开发、国内新闻、财经快讯、游戏资讯、GitHub 开源排行与每日早报摘要，按栏目与信源实时追踪并提供可核对的原文链接。'
 export const SITE_AUTHOR_NAME = 'LJH'
@@ -14,7 +14,6 @@ export const SITE_SAME_AS = [
   SITE_REPOSITORY_URL,
   'https://github.com/ljh12138164',
   SITE_AUTHOR_URL,
-  'https://software.ljhboard.cn/',
   'https://tools.ljhboard.cn/',
   'https://token.ljhboard.cn/'
 ] as const
@@ -375,7 +374,7 @@ export function createDailyReportStructuredData({
       {
         '@type': 'Article',
         '@id': `${canonical}#article`,
-        headline: `${reportDate} 日报 · ${title}`,
+        headline: `${reportDate} AI 科技早报 · ${title}`,
         description,
         url: canonical,
         mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },

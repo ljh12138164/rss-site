@@ -23,6 +23,7 @@ export function SectionLayout({
   sectionId: SignalSectionId
   sources: readonly SignalSource[]
 }) {
+  const tNav = useTranslations('nav')
   const tCommon = useTranslations('common')
   const tSections = useTranslations('sections')
   const tSources = useTranslations('sources')
@@ -102,6 +103,17 @@ export function SectionLayout({
                 {sourceText?.title ?? tSections(`${sectionId}.pageTitle`)}
               </h1>
             </div>
+            {!source && (
+              <p className="mt-2.5 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
+                {tSections(`${sectionId}.description`)}{' '}
+                <HoverPrefetchLink
+                  className="text-primary hover:underline"
+                  href={basePath === '/ai' ? '/ai/events' : '/daily'}
+                >
+                  {tNav(basePath === '/ai' ? 'aiTimeline' : 'dailyBriefing')}
+                </HoverPrefetchLink>
+              </p>
+            )}
             {source && sourceText?.description && (
               <p className="mt-2.5 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
                 {sourceText.description}
