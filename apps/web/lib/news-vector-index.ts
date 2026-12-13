@@ -12,28 +12,10 @@ export function compactVector(key: string, unit: Float32Array) {
 }
 
 type Entry = ReturnType<typeof compactVector> & { id: string; version: string }
-type Hit = { entry: Entry; score: number; exact: boolean }
 
 export class MissingNewsVector extends Error {
   constructor(readonly entry: Entry) {
     super('News vector unavailable')
-  }
-}
-
-function precedes(a: Hit, b: Hit) {
-  return a.score > b.score || (a.score === b.score && a.entry.id.localeCompare(b.entry.id) < 0)
-}
-
-function siftDown(heap: Hit[], i: number) {
-  for (;;) {
-    let child = 2 * i + 1
-    if (child >= heap.length) return
-    if (child + 1 < heap.length && precedes(heap[child + 1], heap[child])) child++
-    if (!precedes(heap[child], heap[i])) return
-    const tmp = heap[i]
-    heap[i] = heap[child]
-    heap[child] = tmp
-    i = child
   }
 }
 
@@ -46,40 +28,66 @@ export async function* rankedPages(
 ) {
   signal.throwIfAborted()
   const norm = Math.hypot(...unit)
-  const heap: Hit[] = []
-  for (const entry of index) {
+  // Each query owns its heap. Keep numeric state in dense arrays instead of allocating
+  // an object per candidate, and move only indices when restoring heap order.
+  const entries = Array.from(index)
+  const scores = new Float64Array(entries.length)
+  const exact = new Uint8Array(entries.length)
+  const order = new Uint32Array(entries.length)
+  let size = 0
+  for (let j = 0; j < entries.length; j++) {
+    const entry = entries[j]
     if (entry.id === self) continue
     let dot = 0
     for (let i = 0; i < unit.length; i++) dot += unit[i] * entry.codes[i]
     // Cauchy-Schwarz bounds the omitted residual. Allow for double rounding on 1024 unit coordinates.
-    const score = dot * entry.scale + norm * entry.error + 1e-9
-    heap.push({ entry, score, exact: false })
+    scores[j] = dot * entry.scale + norm * entry.error + 1e-9
+    order[size++] = j
   }
-  for (let i = Math.floor(heap.length / 2) - 1; i >= 0; i--) siftDown(heap, i)
+
+  function precedes(a: number, b: number) {
+    return (
+      scores[a] > scores[b] ||
+      (scores[a] === scores[b] && entries[a].id.localeCompare(entries[b].id) < 0)
+    )
+  }
+  function siftDown(i: number) {
+    const item = order[i]
+    while (2 * i + 1 < size) {
+      let child = 2 * i + 1
+      if (child + 1 < size && precedes(order[child + 1], order[child])) child++
+      if (!precedes(order[child], item)) break
+      order[i] = order[child]
+      i = child
+    }
+    order[i] = item
+  }
+  for (let i = Math.floor(size / 2) - 1; i >= 0; i--) siftDown(i)
 
   // Only an exact maximum can leave the heap. Resume if filtering needs another page.
   let page: Entry[] = []
-  while (heap.length) {
+  while (size) {
     signal.throwIfAborted()
-    const hit = heap[0]
-    if (!hit.exact) {
-      const original = await load(hit.entry.key)
+    const top = order[0]
+    const entry = entries[top]
+    if (!exact[top]) {
+      const original = await load(entry.key)
       signal.throwIfAborted()
-      if (!original) throw new MissingNewsVector(hit.entry)
+      if (!original) throw new MissingNewsVector(entry)
       let score = 0
       for (let i = 0; i < unit.length; i++) score += unit[i] * original[i]
-      hit.score = score
-      hit.exact = true
+      scores[top] = score
+      exact[top] = 1
     } else {
-      page.push(hit.entry)
-      const last = heap.pop()
-      if (heap.length && last) heap[0] = last
+      page.push(entry)
+      size--
+      order[0] = order[size]
       if (page.length === 12) {
         yield page
         page = []
       }
     }
-    siftDown(heap, 0)
+    if (size) siftDown(0)
   }
   if (page.length) yield page
 }
