@@ -97,6 +97,10 @@ export async function articleMetadata(props: ArticlePageProps, section: string):
       modifiedTime: modifiedAt.toISOString(),
       image: articlePreviewImage(article)
     }),
+    alternates: {
+      canonical: optionalCanonical(path),
+      types: { 'text/markdown': optionalCanonical(`/md${path}.md`) ?? `/md${path}.md` }
+    },
     robots: { index: articleCanBeIndexed(article), follow: true }
   }
 }

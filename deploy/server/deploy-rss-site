@@ -15,6 +15,11 @@ if [[ ${1:-} == --sync-news-cache ]]; then
   cat > "$TEMP/00-news-cache.conf" <<'HTTP'
 # Cache only anonymous canonical reads. The raw URI excludes query strings and encodings.
 proxy_cache_path /var/cache/news-public levels=1:2 keys_zone=news_public:1m inactive=6h max_size=64m use_temp_path=off;
+# Next overwrites Vary on HTML. Append the format dimension without dropping RSC headers.
+map $uri $news_article_vary {
+    default "";
+    "~^/(ai|technology|news|finance|social|games)/[^/]+/[^/]+--[a-fA-F0-9-]+$" Accept;
+}
 map "$request_method:$scheme:$http_host:$request_uri:$http_cookie$http_authorization$http_range$http_upgrade$http_rsc$http_next_router_state_tree$http_next_router_prefetch$http_next_router_segment_prefetch$http_next_url$http_next_action$http_x_middleware_prefetch$http_x_nextjs_data" $news_skip {
     default 1;
     "~^(GET|HEAD):https:news[.]ljhboard[.]cn:/(games|finance|daily|ai|news|technology|social|github|ai/events|news/events|sitemap[.]xml|sitemap/shard-[0-9]+[.]xml)?:$" 0;
@@ -45,6 +50,7 @@ proxy_cache_lock on;
 proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;
 PROXY
   cat > "$TEMP/news-cache.conf" <<'LOCATIONS'
+add_header Vary $news_article_vary always;
 location = / { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
 location = /games { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
 location = /finance { include /www/server/panel/vhost/nginx/extension/news.ljhboard.cn/news-cache.inc; }
