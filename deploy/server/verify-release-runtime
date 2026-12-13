@@ -138,7 +138,18 @@ grep -Fq '<p>Existing readable prose.</p>' <<<"$article_html"
 grep -Fq "rel=\"canonical\" href=\"${SITE_URL%/}$article_path\"" <<<"$article_html"
 grep -Fq 'name="robots" content="index, follow"' <<<"$article_html"
 grep -Fq 'type="application/ld+json"' <<<"$article_html"
+grep -Fq 'type="text/markdown"' <<<"$article_html"
 unset article_html
+article_url="http://127.0.0.1:18101$article_path"
+article_md=$(curl -fsS "http://127.0.0.1:18101/md$article_path.md")
+grep -Fq 'Existing readable prose.' <<<"$article_md"
+test "$(curl -fsS -H 'Accept: text/markdown' "$article_url")" = "$article_md"
+md_headers=$(curl -fsSI -H 'Accept: text/markdown' "$article_url")
+grep -iq '^content-type: text/markdown' <<<"$md_headers"
+grep -iq '^cache-control: .*no-store' <<<"$md_headers"
+grep -iq '^vary: .*accept' <<<"$md_headers"
+test "$(curl -fsS -o /dev/null -w '%{content_type}' -H 'Accept: text/markdown;q=0' "$article_url")" = 'text/html; charset=utf-8'
+unset article_md md_headers
 # Exercise the packaged Bun worker twice against the empty news queue.
 docker exec "$WEB" printenv NEWS_EVENT_WORKER_PATH | grep -Fxq /app/apps/web/scripts/news-event-worker.mjs
 news_url=http://127.0.0.1:18101/cron/maintenance/news-events

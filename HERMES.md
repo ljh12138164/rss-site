@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-13 新闻文章 Markdown
+
+- [feat/detail-markdown](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fdetail-markdown) → master。两种 Markdown 访问方式已完成本地验证，待审阅发布。发布前核对 Cloudflare 绕过规则，发布后复核公网响应，见[开发记录](docs/development/detail-markdown.md)。
+
 ## 2026-12-13 新闻事件线程资源控制
 
 - [开发记录](docs/development/news-worker-resources.md)。验证后台内存、数据库连接、错误诊断与连续超时恢复，保持页面和 SEO 不变。

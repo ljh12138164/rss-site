@@ -134,3 +134,38 @@ describe('technology source proxy', () => {
     expect(getContentStatus).not.toHaveBeenCalled()
   })
 })
+
+describe('article format negotiation', () => {
+  const path = '/ai/openai/story--550e8400-e29b-41d4-a716-446655440000'
+  const url = `https://example.com${path}`
+  it.each(['GET', 'HEAD'])('rewrites only explicit Markdown %s', async (method) => {
+    const response = await proxy(
+      new NextRequest(url, { method, headers: { accept: 'text/html;q=0.2, TEXT/MARKDOWN' } })
+    )
+    expect(response.headers.get('x-middleware-rewrite')).toContain(`/md${path}.md`)
+  })
+  it.each([
+    '*/*',
+    'text/markdown;q=0',
+    'text/markdown,text/html',
+    'text/markdown;q=0.2,text/html',
+    'text/x-component,text/markdown'
+  ])('keeps default response for %s', async (accept) => {
+    vi.mocked(getContentStatus).mockResolvedValueOnce(200)
+    const response = await proxy(
+      new NextRequest(url, { headers: { accept, 'user-agent': 'GPTBot' } })
+    )
+    expect(response.headers.get('x-middleware-next')).toBe('1')
+    expect(response.headers.get('vary')).toContain('Accept')
+  })
+  it.each(['rsc', 'next-router-prefetch', 'next-router-state-tree', 'next-action'])(
+    'preserves %s requests',
+    async (header) => {
+      vi.mocked(getContentStatus).mockResolvedValueOnce(200)
+      const response = await proxy(
+        new NextRequest(url, { headers: { accept: 'text/markdown', [header]: '1' } })
+      )
+      expect(response.headers.has('x-middleware-rewrite')).toBe(false)
+    }
+  )
+})

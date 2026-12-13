@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { isReportDate } from '../../shared/daily-report'
 import { articleSource, normalizeArticleSlugSegment } from './lib/article-route'
 import { getContentStatus, getDailyReportStatus } from './lib/content-status'
+import { prefersMarkdown } from './lib/markdown-accept'
 import {
   isAiSourceId,
   isFinanceSourceId,
@@ -77,6 +78,27 @@ export async function proxy(request: NextRequest) {
         })
       }
       id = normalized.id
+      if (
+        (request.method === 'GET' || request.method === 'HEAD') &&
+        prefersMarkdown(request.headers.get('accept')) &&
+        !request.nextUrl.searchParams.has('_rsc') &&
+        ![
+          'rsc',
+          'next-router-state-tree',
+          'next-router-prefetch',
+          'next-router-segment-prefetch',
+          'next-action',
+          'next-url'
+        ].some((name) => request.headers.has(name))
+      ) {
+        const target = new URL(
+          `/md/${section}/${sourceId}/${encodeURIComponent(normalized.slug)}.md`,
+          request.url
+        )
+        const headers = new Headers(request.headers)
+        headers.set('x-article-negotiated', '1')
+        return NextResponse.rewrite(target, { request: { headers } })
+      }
     }
     try {
       const status = await getContentStatus(event ? 'event' : 'news', id, sourceId)
@@ -94,7 +116,9 @@ export async function proxy(request: NextRequest) {
           status: 404,
           headers: { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' }
         })
-      return NextResponse.next()
+      const response = NextResponse.next()
+      if (!event) response.headers.append('Vary', 'Accept')
+      return response
     } catch {
       return new NextResponse('内容暂时无法加载，请稍后重试。', {
         status: 503,

@@ -86,6 +86,9 @@ importers:
       lucide-react:
         specifier: 1.40.0
         version: 1.40.0(react@19.2.8)
+      markdown-for-agents:
+        specifier: 1.4.0
+        version: 1.4.0
       mermaid:
         specifier: 12.2.0
         version: 12.2.0
@@ -3993,6 +3996,10 @@ packages:
 
   magic-string@1.2.3:
     resolution: {integrity: sha512-Bpb0W2TbLKOZ7vJnOUnVRGq3WL2p+ISV29M6hYPL1AFCpyKZpdr5ytiXoTSSxRVhg8YW7f65+6gbG8WG6PCa/g==}
+
+  markdown-for-agents@1.4.0:
+    resolution: {integrity: sha512-FyEC/a/rIzpt9ErvFD11gSrNLstkVoZN6GA9BC0s/nTw1QFEc8SHa6VjaryEQ2nCNu/OMj3CPaH2/KaBmLTg1A==}
+    engines: {node: '>=22'}
 
   marked@16.4.2:
     resolution: {integrity: sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==}
@@ -8530,6 +8537,11 @@ snapshots:
   magic-string@1.2.3:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  markdown-for-agents@1.4.0:
+    dependencies:
+      domhandler: 5.0.3
+      htmlparser2: 10.1.0
 
   marked@16.4.2: {}
 
