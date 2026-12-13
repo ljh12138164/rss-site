@@ -6,6 +6,7 @@ import { RETENTION_DAYS } from '../../../server/api/src/setup/cron'
 import { renderArticleContent } from './article-content'
 import { articleSummaryText, hasSummaryLength } from './article-summary-text'
 import { getBusinessDatabase } from './business-db'
+import { logNewsFailure } from './news-event-log'
 import {
   decideNews,
   embedNews,
@@ -83,6 +84,7 @@ async function refreshIndex(signal: AbortSignal) {
     vectors.clear()
     lastSequence = '0'
   }
+  const rebuildStarted = lastSequence === '0' ? performance.now() : null
   for (;;) {
     const rows = await sql<
       {
@@ -127,7 +129,15 @@ async function refreshIndex(signal: AbortSignal) {
         lastSequence = row.cursor
       }
     }
-    if (rows.length < 256) return true
+    if (rows.length < 256) {
+      if (rebuildStarted !== null && vectors.size)
+        console.info('news-events', {
+          stage: 'index-rebuild',
+          entries: vectors.size,
+          durationMs: Math.round(performance.now() - rebuildStarted)
+        })
+      return true
+    }
   }
 }
 
@@ -262,7 +272,8 @@ async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefi
       result=${result ? JSON.stringify(result) : null}::text::jsonb
       where article_id=${job.id} and revision=${job.revision} returning article_id`
     return result && saved.length ? 'summarized' : 'skipped'
-  } catch {
+  } catch (error) {
+    logNewsFailure('summary', error)
     await sql`update private.news_article_summaries set failures=failures+1,
       retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
       where article_id=${job.id} and revision=${job.revision}`
@@ -313,6 +324,7 @@ async function processTimeline(
       await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null where id=${input.id} and token=${input.token}`
       return 'skipped'
     }
+    logNewsFailure('timeline', error)
     await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null,failures=failures+1,
         retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
         where id=${input.id} and token=${input.token} and version=${input.version}`

@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-13 新闻事件线程资源控制
+
+- [开发记录](docs/development/news-worker-resources.md)。验证后台内存、数据库连接、错误诊断与连续超时恢复，保持页面和 SEO 不变。
+
 ## 2026-12-13 新闻事件负载
 
 - [开发记录](docs/development/news-event-load.md)。隔离两分钟任务，验证精确排名、服务延迟和发布镜像。

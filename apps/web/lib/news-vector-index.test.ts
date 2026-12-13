@@ -92,3 +92,17 @@ it('does not rank a missing original using its compressed estimate', async () =>
   )
   await expect(result.next()).rejects.toBeInstanceOf(MissingNewsVector)
 })
+
+it('keeps two concurrent page iterators independent', async () => {
+  const { query, entries, rows } = fixture(50)
+  const load = async (key: string) => rows[Number(key)].unit
+  const signal = new AbortController().signal
+  const first = rankedPages(query, entries, '', load, signal)
+  const next = rankedPages(rows[5].unit, entries, '', load, signal)
+  const results = await Promise.all([first.next(), next.next()])
+  expect(results[0].value?.[0].id).toBe('00002')
+  expect(results[1].value?.[0].id).toBe('00005')
+  const all = results[0].value ?? []
+  for await (const page of first) all.push(...page)
+  expect(new Set(all.map((entry) => entry.id)).size).toBe(50)
+})
