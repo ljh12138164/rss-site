@@ -139,6 +139,13 @@ grep -Fq "rel=\"canonical\" href=\"${SITE_URL%/}$article_path\"" <<<"$article_ht
 grep -Fq 'name="robots" content="index, follow"' <<<"$article_html"
 grep -Fq 'type="application/ld+json"' <<<"$article_html"
 unset article_html
+# Exercise the packaged Bun worker twice against the empty news queue.
+docker exec "$WEB" printenv NEWS_EVENT_WORKER_PATH | grep -Fxq /app/apps/web/scripts/news-event-worker.mjs
+news_url=http://127.0.0.1:18101/cron/maintenance/news-events
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$news_url")" = 401
+for _ in 1 2; do
+  curl -fsS --max-time 20 -X POST "$news_url" -H 'Authorization: Bearer ci-cron-only' | grep -F '"completed":0' >/dev/null
+done
 
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \

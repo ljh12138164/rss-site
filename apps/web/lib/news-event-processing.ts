@@ -12,14 +12,16 @@ import {
   isNewsRoundup,
   type NewsCandidate,
   type NewsInput,
-  rankNews,
   type Suggestion,
   summarizeNews
 } from './news-event-model'
 import { linkNewsEvent } from './news-event-repository'
+import { compactVector, MissingNewsVector, rankedPages } from './news-vector-index'
 
 type Job = NewsInput & { token: string }
-type VectorEntry = { id: string; version: string; unit: Float32Array; reportedAtMs: number }
+type VectorEntry = { id: string; version: string; reportedAtMs: number } & ReturnType<
+  typeof compactVector
+>
 type WorkOutcome = 'completed' | 'advanced' | 'repaired' | 'summarized' | 'retries' | 'skipped'
 const NEWS_EVENT_WINDOW_DAYS = RETENTION_DAYS
 const MAX_NEWS_FAILURES = 8
@@ -96,26 +98,34 @@ async function refreshIndex(signal: AbortSignal) {
       from private.news_event_vectors v
       left join private.news_event_inputs i on i.id=v.input_id and i.version=v.version
       where v.seq>${lastSequence}::bigint order by v.seq limit 256`
-    for (const row of rows) {
+    for (let offset = 0; offset < rows.length; offset += 8) {
       signal.throwIfAborted()
-      if (!row.reported_at || !row.in_window) {
-        vectors.delete(row.id)
+      const block = rows.slice(offset, offset + 8)
+      const units = await Promise.all(
+        block.map((row) =>
+          row.reported_at && row.in_window ? readVector(row.cache_key) : undefined
+        )
+      )
+      for (const [i, row] of block.entries()) {
+        if (!row.reported_at || !row.in_window) {
+          vectors.delete(row.id)
+          lastSequence = row.cursor
+          continue
+        }
+        const unit = units[i]
+        if (!unit) {
+          await sql`delete from private.news_event_vectors where input_id=${row.id} and seq=${row.cursor}`
+          vectors.delete(row.id)
+          return false
+        }
+        vectors.set(row.id, {
+          id: row.id,
+          version: row.version,
+          ...compactVector(row.cache_key, unit),
+          reportedAtMs: new Date(row.reported_at).getTime()
+        })
         lastSequence = row.cursor
-        continue
       }
-      const unit = await readVector(row.cache_key)
-      if (!unit) {
-        await sql`delete from private.news_event_vectors where input_id=${row.id} and seq=${row.cursor}`
-        vectors.delete(row.id)
-        return false
-      }
-      vectors.set(row.id, {
-        id: row.id,
-        version: row.version,
-        unit,
-        reportedAtMs: new Date(row.reported_at).getTime()
-      })
-      lastSequence = row.cursor
     }
     if (rows.length < 256) return true
   }
@@ -140,14 +150,12 @@ async function claimNews() {
   })
 }
 
-async function candidatesFor(input: Job, unit: Float32Array) {
+async function candidatesFor(input: Job, unit: Float32Array, signal: AbortSignal) {
   if (isNewsRoundup(input)) return []
   const sql = getBusinessDatabase().client
   const grouped = new Set<string>()
   const candidates: NewsCandidate[] = []
-  const ranked = rankNews(unit, vectors.values(), input.id)
-  for (let offset = 0; offset < ranked.length; offset += 12) {
-    const best = ranked.slice(offset, offset + 12)
+  for await (const best of rankedPages(unit, vectors.values(), input.id, readVector, signal)) {
     const rows = await sql<
       (NewsCandidate & { earlier: boolean })[]
     >`select i.id,i.version::text,i.title,i.excerpt,i.url,i.reported_at,e.node_id,
@@ -281,7 +289,7 @@ async function processTimeline(
       return 'skipped'
     }
     const { key, unit } = await cachedEmbedding(input, signal)
-    const candidates = await candidatesFor(input, unit)
+    const candidates = await candidatesFor(input, unit, signal)
     const suggestion = await decideNews(input, candidates, signal)
     return await sql.begin(async (tx): Promise<WorkOutcome> => {
       const [current] = await tx<
@@ -297,7 +305,14 @@ async function processTimeline(
           on conflict(input_id) do update set version=excluded.version,cache_key=excluded.cache_key,seq=default`
       return link === 'advance' ? 'advanced' : 'completed'
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingNewsVector) {
+      const { id, version, key } = error.entry
+      vectors.delete(id)
+      await sql`delete from private.news_event_vectors where input_id=${id} and version=${version} and cache_key=${key}`
+      await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null where id=${input.id} and token=${input.token}`
+      return 'skipped'
+    }
     await sql`update private.news_event_inputs set status='pending',token=null,lease_until=null,failures=failures+1,
         retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
         where id=${input.id} and token=${input.token} and version=${input.version}`
@@ -323,9 +338,8 @@ async function replayStoredSuggestions() {
 
 let summaryNext = true
 
-export async function processNewsEventBatch() {
-  const sql = getBusinessDatabase().client
-  const totals = {
+export function emptyNewsBatch() {
+  return {
     completed: 0,
     repaired: 0,
     summarized: 0,
@@ -333,6 +347,11 @@ export async function processNewsEventBatch() {
     replayed: 0,
     advanced: 0
   }
+}
+
+export async function processNewsEventBatch() {
+  const sql = getBusinessDatabase().client
+  const totals = emptyNewsBatch()
   const owner = randomUUID()
   // Lease coordination outside any database transaction so model calls never pin connections or vacuum.
   const [lease] = await sql<{ repair_after: string | null }[]>`
