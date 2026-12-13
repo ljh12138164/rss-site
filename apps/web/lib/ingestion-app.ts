@@ -18,7 +18,7 @@ import {
 } from './business-maintenance'
 import { publishContent } from './content-publication'
 import { invalidateListCaches } from './list-cache'
-import { processNewsEventBatch } from './news-event-processing'
+import { runNewsEventBatch } from './news-event-runner'
 import { matchesServiceToken } from './service-auth'
 
 function database() {
@@ -66,7 +66,7 @@ export function ingestionApp() {
       return c.json({ error: 'Unauthorized' }, 401)
     try {
       if (c.req.param('task') === 'news-events') {
-        const batch = await processNewsEventBatch()
+        const batch = await runNewsEventBatch()
         if (batch.advanced) {
           await invalidateListCaches(['section:news']).catch(() => false)
           revalidatePath('/news')

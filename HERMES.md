@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-13 新闻事件负载
+
+- [开发记录](docs/development/news-event-load.md)。隔离两分钟任务，验证精确排名、服务延迟和发布镜像。
+
 ## 2026-12-13 首次点击与首屏脚本
 
 - [PR #170](https://github.com/ljh12138164/rss-site/pull/170) 已完成本地无悬停点击、图标和按需脚本验证。待审阅合并后在同一公网线路复测网络与首条内容可见时间，见[验证记录](docs/development/sidebar-content-speed.md)。

@@ -103,18 +103,6 @@ export async function embedNews(input: NewsInput, signal: AbortSignal) {
   return unit
 }
 
-type Entry = { id: string; version: string; unit: Float32Array }
-export function rankNews(unit: Float32Array, index: Iterable<Entry>, self: string) {
-  const ranked: { id: string; version: string; score: number }[] = []
-  for (const item of index) {
-    if (item.id === self) continue
-    let score = 0
-    for (let i = 0; i < unit.length; i++) score += unit[i] * item.unit[i]
-    ranked.push({ id: item.id, version: item.version, score })
-  }
-  return ranked.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
-}
-
 export function newsSentences(input: NewsInput) {
   return Array.from(
     new Set([
