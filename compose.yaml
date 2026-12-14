@@ -21,7 +21,6 @@ services:
     ports:
       - "127.0.0.1:18104:3000"
     volumes:
-      - mtran-data:/app/data/mtran
       - news-event-vectors:/app/data/news-event-vectors
     mem_limit: 1g
     logging:
@@ -108,7 +107,6 @@ services:
         max-file: "3"
 
 volumes:
-  mtran-data:
   news-event-vectors:
   redis-data:
   postgres-data:
