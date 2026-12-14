@@ -108,7 +108,7 @@ export async function proxy(request: NextRequest) {
           headers: {
             'Content-Type': 'text/plain; charset=utf-8',
             'X-Robots-Tag': 'noindex',
-            'Cache-Control': 'no-store'
+            'Cache-Control': 'public, max-age=3600, s-maxage=86400'
           }
         })
       if (status === 404)

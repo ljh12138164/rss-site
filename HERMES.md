@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-14 缓存命中与回源负载优化
+
+- [feat/cache-and-origin-load-opt](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fcache-and-origin-load-opt) → master。将 `imgproxy` 恢复 2 并发并缩短下载超时至 5s，同时缓存文章 `410` 响应以减少无效回源；Cloudflare 侧已关闭海外 Rocket Loader 并补齐边缘缓存。见[开发记录](docs/development/cache-and-origin-load-opt.md)。
+
 ## 2026-12-13 新闻文章 Markdown
 
 - [feat/detail-markdown](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fdetail-markdown) → master。两种 Markdown 访问方式已完成本地验证，待审阅发布。发布前核对 Cloudflare 绕过规则，发布后复核公网响应，见[开发记录](docs/development/detail-markdown.md)。
