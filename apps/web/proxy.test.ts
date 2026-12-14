@@ -49,6 +49,11 @@ describe('technology source proxy', () => {
     )
     expect(response.status).toBe(status)
     expect(response.headers.get('x-robots-tag')).toBe('noindex')
+    if (status === 410) {
+      expect(response.headers.get('cache-control')).toBe('public, max-age=3600, s-maxage=86400')
+    } else {
+      expect(response.headers.get('cache-control')).toBe('no-store')
+    }
   })
 
   it('fails closed when visibility cannot be checked', async () => {
