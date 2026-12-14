@@ -55,7 +55,6 @@ const nextConfig: NextConfig = {
     staticGenerationRetryCount: 3
   },
   serverExternalPackages: [
-    'mtranserver',
     '@opentelemetry/api',
     '@opentelemetry/sdk-trace-base',
     '@opentelemetry/resources',

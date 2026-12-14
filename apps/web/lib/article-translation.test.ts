@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiEvent } from './ai-events'
 import { splitHtmlBlocks } from './article-bilingual'
 import {
+  resetTranslationEndpointCooldownsForTest,
   TranslationBusyError,
   type TranslationStreamEvent,
   translateArticle,
@@ -27,17 +28,46 @@ vi.mock('./redis-cache', async (importOriginal) => {
 })
 
 const translateText = vi.hoisted(() => vi.fn(async (text: string) => `中文：${text}`))
-vi.mock('mtranserver', () => ({
-  MTran: class {
-    init = async () => undefined
-    downloadModel = async () => undefined
-    translate = (_from: string, _to: string, text: string) => translateText(text)
-  }
-}))
+
+const envKeys = [
+  'TRANSLATION_LLM_URL',
+  'TRANSLATION_LLM_MODEL',
+  'TRANSLATION_LLM_API_KEY',
+  'TRANSLATION_FALLBACK_URL',
+  'TRANSLATION_FALLBACK_TOKEN',
+  'TRANSLATION_FALLBACK_MODEL',
+  'GEMINI_EDGE_URL',
+  'GATEWAY_TOKEN'
+] as const
+let savedEnv: Record<string, string | undefined> = {}
 
 beforeEach(() => {
   cache.clear()
-  translateText.mockClear()
+  resetTranslationEndpointCooldownsForTest()
+  translateText.mockReset()
+  translateText.mockImplementation(async (text: string) => `中文：${text}`)
+  savedEnv = Object.fromEntries(envKeys.map((key) => [key, process.env[key]]))
+  for (const key of envKeys) delete process.env[key]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_input: string | URL | Request, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as {
+        messages?: Array<{ role: string; content: string }>
+      }
+      const userText = body.messages?.at(-1)?.content ?? ''
+      const content = await translateText(userText)
+      return Response.json({ choices: [{ message: { content } }] })
+    })
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  for (const key of envKeys) {
+    const value = savedEnv[key]
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
 })
 
 const article: SignalArticle = {
@@ -254,5 +284,51 @@ describe('article translation', () => {
     const textB = await streamB.text()
     expect(textA).toBe(textB)
     expect(textA).toContain('"type":"done"')
+  })
+
+  it('prefers Mac local LLM and falls back to Gemini Edge proxy when Mac is unavailable', async () => {
+    process.env.TRANSLATION_LLM_URL = 'https://mac.invalid/v1'
+    process.env.GEMINI_EDGE_URL = 'https://gateway.invalid'
+    process.env.GATEWAY_TOKEN = 'test-token'
+
+    const calls: Array<{ url: string; model: string; auth: string | null }> = []
+    let macDown = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input)
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          model: string
+          messages: Array<{ content: string }>
+        }
+        const headers = new Headers(init?.headers)
+        calls.push({ url, model: body.model, auth: headers.get('authorization') })
+        if (url.startsWith('https://mac.invalid/') && macDown) {
+          return new Response('unavailable', { status: 503 })
+        }
+        const text = body.messages.at(-1)?.content ?? ''
+        return Response.json({
+          choices: [{ message: { content: `\`\`\`html\n译文：${text}\n\`\`\`` } }]
+        })
+      })
+    )
+
+    // 1. Mac healthy -> calls Mac only, strips markdown fences on HTML block
+    const first = await translateArticleOnce(article, 'technology')
+    expect(first.title).toContain('译文：')
+    expect(calls.every((call) => call.url === 'https://mac.invalid/v1/chat/completions')).toBe(true)
+    expect(calls[0]?.model).toBe('MiniCPM5-15B-A2.5B')
+
+    // 2. Mac down -> falls back to Gemini gateway and cools down Mac for subsequent block
+    calls.length = 0
+    cache.clear()
+    macDown = true
+    const second = await translateArticleOnce(article, 'technology')
+    expect(second.title).toContain('译文：')
+    expect(calls.map((c) => [c.url, c.model, c.auth])).toEqual([
+      ['https://mac.invalid/v1/chat/completions', 'MiniCPM5-15B-A2.5B', null],
+      ['https://gateway.invalid/v1/chat/completions', 'gemma-4-26b-a4b-it', 'Bearer test-token'],
+      ['https://gateway.invalid/v1/chat/completions', 'gemma-4-26b-a4b-it', 'Bearer test-token']
+    ])
   })
 })
