@@ -38,8 +38,8 @@ let mtranPromise: Promise<MTran> | undefined
 let engineClosing: Promise<void> | undefined
 let engineIdleTimer: ReturnType<typeof setTimeout> | undefined
 let activeEngineTranslations = 0
-const defaultEngineIdleSeconds = 600
 const packageEngineIdleSeconds = 604800
+const configuredEngineIdleSeconds = readEngineIdleSeconds()
 const translationsInFlight = new Map<string, Promise<unknown>>()
 const articleStreamsInFlight = new Map<string, InFlightArticleTranslation>()
 const maxDistinctTranslations = 2
@@ -104,18 +104,16 @@ async function getMTran() {
   return mtranPromise
 }
 
-function engineIdleSeconds() {
+function readEngineIdleSeconds() {
   const value = process.env.RSS_TRANSLATION_ENGINE_IDLE_SECONDS?.trim()
-  if (!value || !/^\d+$/.test(value)) return defaultEngineIdleSeconds
+  if (!value || !/^\d+$/.test(value)) return 0
   const seconds = Number(value)
-  return seconds <= packageEngineIdleSeconds ? seconds : defaultEngineIdleSeconds
+  return seconds <= packageEngineIdleSeconds ? seconds : 0
 }
 
 function scheduleIdleEngineClose() {
   const initializedMTran = mtranPromise
   if (activeEngineTranslations !== 0 || !initializedMTran) return
-  const idleSeconds = engineIdleSeconds()
-  if (idleSeconds === 0) return
 
   engineIdleTimer = setTimeout(() => {
     engineIdleTimer = undefined
@@ -124,11 +122,16 @@ function scheduleIdleEngineClose() {
     engineClosing = initializedMTran
       .then((mtran) => mtran.close())
       .catch((error) => console.warn('Failed to close idle translation engine', error))
-  }, idleSeconds * 1000)
+  }, configuredEngineIdleSeconds * 1000)
   engineIdleTimer.unref()
 }
 
 async function translateWithMTran(text: string, html = false) {
+  // Keep the production hot path when application-managed idle release is not enabled.
+  if (!configuredEngineIdleSeconds) {
+    const mtran = await getMTran()
+    return mtran.translate('en', 'zh', text, html)
+  }
   clearTimeout(engineIdleTimer)
   engineIdleTimer = undefined
   activeEngineTranslations++
@@ -148,18 +151,37 @@ function shouldTranslateHtmlBlock(block: string) {
   return /[A-Za-z]/.test(plainText)
 }
 
+function prepareArticleTranslation(article: SignalArticle, section: string) {
+  const contentHtml = article.contentHtml
+    ? renderArticleContent(article.contentHtml, article.url, section)
+    : ''
+  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
+  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
+  return contentHtml
+}
+
 export async function translateArticle(
   article: SignalArticle,
   section: string,
   translate: Translate = translateWithMTran,
   onEvent?: (event: TranslationStreamEvent) => void
 ): Promise<ArticleTranslation> {
-  const contentHtml = article.contentHtml
-    ? renderArticleContent(article.contentHtml, article.url, section)
-    : ''
-  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
-  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
+  return translatePreparedArticle(
+    article,
+    section,
+    prepareArticleTranslation(article, section),
+    translate,
+    onEvent
+  )
+}
 
+async function translatePreparedArticle(
+  article: SignalArticle,
+  section: string,
+  contentHtml: string,
+  translate: Translate,
+  onEvent?: (event: TranslationStreamEvent) => void
+): Promise<ArticleTranslation> {
   const blocks = contentHtml ? splitHtmlBlocks(contentHtml) : []
   const title = (await translate(article.title)).trim() || article.title
   onEvent?.({ type: 'title', title, total: blocks.length })
@@ -254,7 +276,12 @@ function articleCacheKey(article: SignalArticle, section: string) {
   ])
 }
 
-function getOrStartArticleStream(key: string, article: SignalArticle, section: string) {
+function getOrStartArticleStream(
+  key: string,
+  article: SignalArticle,
+  section: string,
+  preparedContentHtml?: string
+) {
   const existing = articleStreamsInFlight.get(key)
   if (existing) return existing
 
@@ -273,7 +300,14 @@ function getOrStartArticleStream(key: string, article: SignalArticle, section: s
 
   const promise = runTranslationOnce(key, async () => {
     try {
-      const result = await translateArticle(article, section, translateWithMTran, emit)
+      // The streaming route already validated before returning an HTTP success response.
+      const result = await translatePreparedArticle(
+        article,
+        section,
+        preparedContentHtml ?? prepareArticleTranslation(article, section),
+        translateWithMTran,
+        emit
+      )
       await writeResultCache(key, result)
       emit({ type: 'done', translation: result })
       return result
@@ -324,13 +358,8 @@ export async function translateArticleStream(
     return new Response(payload, { headers: STREAM_HEADERS })
   }
 
-  const contentHtml = article.contentHtml
-    ? renderArticleContent(article.contentHtml, article.url, section)
-    : ''
-  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
-  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
-
-  const job = getOrStartArticleStream(key, article, section)
+  const contentHtml = prepareArticleTranslation(article, section)
+  const job = getOrStartArticleStream(key, article, section, contentHtml)
   let listener: ((event: TranslationStreamEvent) => void) | undefined
   let onAbort: (() => void) | undefined
 

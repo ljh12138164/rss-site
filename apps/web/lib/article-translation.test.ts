@@ -4,6 +4,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiEvent } from './ai-events'
 import { splitHtmlBlocks } from './article-bilingual'
+import * as articleContent from './article-content'
 import {
   TranslationBusyError,
   type TranslationStreamEvent,
@@ -80,6 +81,51 @@ const event: AiEvent = {
 }
 
 describe('article translation', () => {
+  it('reuses streaming preflight HTML and still sanitizes translated blocks', async () => {
+    const render = vi.spyOn(articleContent, 'renderArticleContent')
+    translateText
+      .mockImplementationOnce(async () => '中文标题')
+      .mockImplementationOnce(async () => {
+        return '<p>中文正文</p><script>unsafe output</script>'
+      })
+    try {
+      const response = await translateArticleStream(article, 'technology')
+      const events = (await response.text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as TranslationStreamEvent)
+      expect(render.mock.calls.filter(([html]) => html === article.contentHtml)).toHaveLength(1)
+      expect(render).toHaveBeenCalledWith(
+        '<p>中文正文</p><script>unsafe output</script>',
+        article.url,
+        'technology'
+      )
+      expect(events.find((event) => event.type === 'block')).toMatchObject({
+        html: '<p>中文正文</p>'
+      })
+    } finally {
+      render.mockRestore()
+    }
+  })
+
+  it('reuses empty preflight HTML when translation falls back to the summary', async () => {
+    const render = vi.spyOn(articleContent, 'renderArticleContent')
+    const summaryOnly = { ...article, contentHtml: '<script>ignored</script>' }
+    try {
+      const response = await translateArticleStream(summaryOnly, 'technology')
+      const events = (await response.text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as TranslationStreamEvent)
+      expect(render.mock.calls.filter(([html]) => html === summaryOnly.contentHtml)).toHaveLength(1)
+      expect(events.find((event) => event.type === 'done')).toMatchObject({
+        translation: { contentHtml: null, summary: `中文：${article.summary}` }
+      })
+    } finally {
+      render.mockRestore()
+    }
+  })
+
   it('reuses article translation across sequential requests', async () => {
     const first = await translateArticleOnce(article, 'technology')
     translateText.mockClear()
@@ -358,7 +404,7 @@ describe('translation engine idle lifecycle', () => {
   })
 
   it('releases the engine after 10 idle minutes and reuses the initialized wrapper', async () => {
-    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', undefined)
+    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', '600')
     const fresh = await import('./article-translation')
     const first = await fresh.translateEventOnce(event)
     await vi.advanceTimersByTimeAsync(599_999)
@@ -455,11 +501,14 @@ describe('translation engine idle lifecycle', () => {
     expect(closeEngineMock).toHaveBeenCalledTimes(3)
   })
 
-  it('keeps the package-only fallback with an explicit zero setting', async () => {
-    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', '0')
-    const fresh = await import('./article-translation')
-    await fresh.translateEventOnce(event)
-    await vi.advanceTimersByTimeAsync(600_000)
-    expect(closeEngineMock).not.toHaveBeenCalled()
-  })
+  it.each([undefined, '0', '-1', '604801', 'invalid'])(
+    'keeps the engine warm with idle override %s',
+    async (idleOverride) => {
+      vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', idleOverride)
+      const fresh = await import('./article-translation')
+      await fresh.translateEventOnce(event)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(closeEngineMock).not.toHaveBeenCalled()
+    }
+  )
 })
