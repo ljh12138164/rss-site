@@ -34,7 +34,12 @@ interface InFlightArticleTranslation {
   listeners: Set<(event: TranslationStreamEvent) => void>
 }
 
-let enginePromise: Promise<MTran> | undefined
+let mtranPromise: Promise<MTran> | undefined
+let engineClosing: Promise<void> | undefined
+let engineIdleTimer: ReturnType<typeof setTimeout> | undefined
+let activeEngineTranslations = 0
+const packageEngineIdleSeconds = 604800
+const configuredEngineIdleSeconds = readEngineIdleSeconds()
 const translationsInFlight = new Map<string, Promise<unknown>>()
 const articleStreamsInFlight = new Map<string, InFlightArticleTranslation>()
 const maxDistinctTranslations = 2
@@ -53,9 +58,9 @@ async function hasCachedModel(configDir: string, modelDir: string) {
   }
 }
 
-async function getEngine() {
-  if (!enginePromise) {
-    enginePromise = (async () => {
+async function getMTran() {
+  if (!mtranPromise) {
+    mtranPromise = (async () => {
       const configDir = process.env.MT_CONFIG_DIR ?? modelPath('config')
       const modelDir = process.env.MT_MODEL_DIR ?? modelPath('models')
       const enableOfflineMode =
@@ -77,8 +82,9 @@ async function getEngine() {
         logConsole: false,
         logToFile: false,
         maxSentenceLength: 2048,
-        // Keep engine resident within 32-bit setTimeout bounds (0 would destroy it immediately).
-        workerIdleTimeout: 604800
+        // MTran 4.0.33 starts its own timer before translation, without tracking active calls.
+        // Leave it as a long fallback; the shorter application timer is based on actual idleness.
+        workerIdleTimeout: packageEngineIdleSeconds
       })
       try {
         await engine.init()
@@ -91,16 +97,52 @@ async function getEngine() {
         throw error
       }
     })().catch((error) => {
-      enginePromise = undefined
+      mtranPromise = undefined
       throw error
     })
   }
-  return enginePromise
+  return mtranPromise
+}
+
+function readEngineIdleSeconds() {
+  const value = process.env.RSS_TRANSLATION_ENGINE_IDLE_SECONDS?.trim()
+  if (!value || !/^\d+$/.test(value)) return 0
+  const seconds = Number(value)
+  return seconds <= packageEngineIdleSeconds ? seconds : 0
+}
+
+function scheduleIdleEngineClose() {
+  const initializedMTran = mtranPromise
+  if (activeEngineTranslations !== 0 || !initializedMTran) return
+
+  engineIdleTimer = setTimeout(() => {
+    engineIdleTimer = undefined
+    // In MTran 4.0.33, close() releases native engines, not initialized model metadata.
+    // Keep the wrapper so online mode does not fetch model records again on the next request.
+    engineClosing = initializedMTran
+      .then((mtran) => mtran.close())
+      .catch((error) => console.warn('Failed to close idle translation engine', error))
+  }, configuredEngineIdleSeconds * 1000)
+  engineIdleTimer.unref()
 }
 
 async function translateWithMTran(text: string, html = false) {
-  const engine = await getEngine()
-  return engine.translate('en', 'zh', text, html)
+  // Keep the production hot path when application-managed idle release is not enabled.
+  if (!configuredEngineIdleSeconds) {
+    const mtran = await getMTran()
+    return mtran.translate('en', 'zh', text, html)
+  }
+  clearTimeout(engineIdleTimer)
+  engineIdleTimer = undefined
+  activeEngineTranslations++
+  try {
+    await engineClosing
+    const engine = await getMTran()
+    return await engine.translate('en', 'zh', text, html)
+  } finally {
+    activeEngineTranslations--
+    scheduleIdleEngineClose()
+  }
 }
 
 function shouldTranslateHtmlBlock(block: string) {
@@ -109,18 +151,37 @@ function shouldTranslateHtmlBlock(block: string) {
   return /[A-Za-z]/.test(plainText)
 }
 
+function prepareArticleTranslation(article: SignalArticle, section: string) {
+  const contentHtml = article.contentHtml
+    ? renderArticleContent(article.contentHtml, article.url, section)
+    : ''
+  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
+  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
+  return contentHtml
+}
+
 export async function translateArticle(
   article: SignalArticle,
   section: string,
   translate: Translate = translateWithMTran,
   onEvent?: (event: TranslationStreamEvent) => void
 ): Promise<ArticleTranslation> {
-  const contentHtml = article.contentHtml
-    ? renderArticleContent(article.contentHtml, article.url, section)
-    : ''
-  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
-  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
+  return translatePreparedArticle(
+    article,
+    section,
+    prepareArticleTranslation(article, section),
+    translate,
+    onEvent
+  )
+}
 
+async function translatePreparedArticle(
+  article: SignalArticle,
+  section: string,
+  contentHtml: string,
+  translate: Translate,
+  onEvent?: (event: TranslationStreamEvent) => void
+): Promise<ArticleTranslation> {
   const blocks = contentHtml ? splitHtmlBlocks(contentHtml) : []
   const title = (await translate(article.title)).trim() || article.title
   onEvent?.({ type: 'title', title, total: blocks.length })
@@ -215,7 +276,12 @@ function articleCacheKey(article: SignalArticle, section: string) {
   ])
 }
 
-function getOrStartArticleStream(key: string, article: SignalArticle, section: string) {
+function getOrStartArticleStream(
+  key: string,
+  article: SignalArticle,
+  section: string,
+  preparedContentHtml?: string
+) {
   const existing = articleStreamsInFlight.get(key)
   if (existing) return existing
 
@@ -234,7 +300,14 @@ function getOrStartArticleStream(key: string, article: SignalArticle, section: s
 
   const promise = runTranslationOnce(key, async () => {
     try {
-      const result = await translateArticle(article, section, translateWithMTran, emit)
+      // The streaming route already validated before returning an HTTP success response.
+      const result = await translatePreparedArticle(
+        article,
+        section,
+        preparedContentHtml ?? prepareArticleTranslation(article, section),
+        translateWithMTran,
+        emit
+      )
       await writeResultCache(key, result)
       emit({ type: 'done', translation: result })
       return result
@@ -285,13 +358,8 @@ export async function translateArticleStream(
     return new Response(payload, { headers: STREAM_HEADERS })
   }
 
-  const contentHtml = article.contentHtml
-    ? renderArticleContent(article.contentHtml, article.url, section)
-    : ''
-  const sourceText = `${article.title}\n${contentHtml || article.summary || ''}`
-  if (!looksLikeEnglish(sourceText)) throw new Error('ARTICLE_NOT_ENGLISH')
-
-  const job = getOrStartArticleStream(key, article, section)
+  const contentHtml = prepareArticleTranslation(article, section)
+  const job = getOrStartArticleStream(key, article, section, contentHtml)
   let listener: ((event: TranslationStreamEvent) => void) | undefined
   let onAbort: (() => void) | undefined
 
