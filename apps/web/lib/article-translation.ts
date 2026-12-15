@@ -35,6 +35,11 @@ interface InFlightArticleTranslation {
 }
 
 let enginePromise: Promise<MTran> | undefined
+let engineClosing: Promise<void> | undefined
+let engineIdleTimer: ReturnType<typeof setTimeout> | undefined
+let activeEngineTranslations = 0
+const defaultEngineIdleSeconds = 600
+const packageEngineIdleSeconds = 604800
 const translationsInFlight = new Map<string, Promise<unknown>>()
 const articleStreamsInFlight = new Map<string, InFlightArticleTranslation>()
 const maxDistinctTranslations = 2
@@ -77,8 +82,9 @@ async function getEngine() {
         logConsole: false,
         logToFile: false,
         maxSentenceLength: 2048,
-        // Keep engine resident within 32-bit setTimeout bounds (0 would destroy it immediately).
-        workerIdleTimeout: 604800
+        // MTran 4.0.33 starts its own timer before translation, without tracking active calls.
+        // Leave it as a long fallback; the shorter application timer is based on actual idleness.
+        workerIdleTimeout: packageEngineIdleSeconds
       })
       try {
         await engine.init()
@@ -98,9 +104,41 @@ async function getEngine() {
   return enginePromise
 }
 
+function engineIdleSeconds() {
+  const value = process.env.RSS_TRANSLATION_ENGINE_IDLE_SECONDS?.trim()
+  if (!value || !/^\d+$/.test(value)) return defaultEngineIdleSeconds
+  const seconds = Number(value)
+  return seconds <= packageEngineIdleSeconds ? seconds : defaultEngineIdleSeconds
+}
+
+function scheduleIdleEngineClose() {
+  if (activeEngineTranslations !== 0 || !enginePromise) return
+  const idleSeconds = engineIdleSeconds()
+  if (idleSeconds === 0) return
+
+  engineIdleTimer = setTimeout(() => {
+    engineIdleTimer = undefined
+    // MTran.close() clears shared package state, so new callers must wait for it.
+    engineClosing = enginePromise
+      ?.then((engine) => engine.close())
+      .catch((error) => console.warn('Failed to close idle translation engine', error))
+    enginePromise = undefined
+  }, idleSeconds * 1000)
+  engineIdleTimer.unref()
+}
+
 async function translateWithMTran(text: string, html = false) {
-  const engine = await getEngine()
-  return engine.translate('en', 'zh', text, html)
+  clearTimeout(engineIdleTimer)
+  engineIdleTimer = undefined
+  activeEngineTranslations++
+  try {
+    await engineClosing
+    const engine = await getEngine()
+    return await engine.translate('en', 'zh', text, html)
+  } finally {
+    activeEngineTranslations--
+    scheduleIdleEngineClose()
+  }
 }
 
 function shouldTranslateHtmlBlock(block: string) {

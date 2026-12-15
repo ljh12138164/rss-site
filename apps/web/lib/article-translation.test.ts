@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AiEvent } from './ai-events'
 import { splitHtmlBlocks } from './article-bilingual'
 import {
@@ -31,6 +31,7 @@ vi.mock('./redis-cache', async (importOriginal) => {
 
 const mtranConfigs = vi.hoisted(() => [] as unknown[])
 const downloadModelMock = vi.hoisted(() => vi.fn(async () => undefined))
+const closeEngineMock = vi.hoisted(() => vi.fn(async () => undefined))
 const translateText = vi.hoisted(() => vi.fn(async (text: string) => `中文：${text}`))
 vi.mock('mtranserver', () => ({
   MTran: class {
@@ -39,6 +40,7 @@ vi.mock('mtranserver', () => ({
     }
     init = async () => undefined
     downloadModel = downloadModelMock
+    close = closeEngineMock
     translate = (_from: string, _to: string, text: string) => translateText(text)
   }
 }))
@@ -46,6 +48,7 @@ vi.mock('mtranserver', () => ({
 beforeEach(() => {
   cache.clear()
   downloadModelMock.mockClear()
+  closeEngineMock.mockReset()
   mtranConfigs.length = 0
   translateText.mockClear()
 })
@@ -336,5 +339,102 @@ describe('article translation', () => {
       else process.env.MT_CACHE_SIZE = prevCacheSize
       await rm(tempDir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('translation engine idle lifecycle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubEnv('MT_OFFLINE', 'true')
+    vi.resetModules()
+  })
+
+  afterEach(() => {
+    vi.clearAllTimers()
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
+
+  it('releases the engine after 10 idle minutes and recreates it for an uncached request', async () => {
+    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', undefined)
+    const fresh = await import('./article-translation')
+    const first = await fresh.translateEventOnce(event)
+    await vi.advanceTimersByTimeAsync(599_999)
+    expect(closeEngineMock).not.toHaveBeenCalled()
+
+    // A cache hit does not keep the model resident.
+    expect(await fresh.translateEventOnce(event)).toEqual(first)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(closeEngineMock).toHaveBeenCalledTimes(1)
+    expect(mtranConfigs).toHaveLength(1)
+
+    await fresh.translateArticleOnce(article, 'technology')
+    expect(mtranConfigs).toHaveLength(2)
+  })
+
+  it('does not close until the last concurrent translation finishes plus the full idle interval', async () => {
+    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', '1')
+    const fresh = await import('./article-translation')
+    let finishTranslation!: (value: string) => void
+    let markTranslationStarted!: () => void
+    const translationStarted = new Promise<void>((resolve) => {
+      markTranslationStarted = resolve
+    })
+    translateText.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          finishTranslation = resolve
+          markTranslationStarted()
+        })
+    )
+
+    const pending = fresh.translateEventOnce(event)
+    await translationStarted
+    await fresh.translateArticleOnce(article, 'technology')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(closeEngineMock).not.toHaveBeenCalled()
+    expect(mtranConfigs).toHaveLength(1)
+
+    finishTranslation('中文：新事件')
+    await pending
+    await vi.advanceTimersByTimeAsync(999)
+    expect(closeEngineMock).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(closeEngineMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits for the prior engine to close before starting another one', async () => {
+    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', '1')
+    const fresh = await import('./article-translation')
+    let finishClose!: () => void
+    closeEngineMock.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          finishClose = () => resolve(undefined)
+        })
+    )
+
+    await fresh.translateEventOnce(event)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(closeEngineMock).toHaveBeenCalledTimes(1)
+    translateText.mockClear()
+
+    const pending = fresh.translateArticleOnce(article, 'technology')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mtranConfigs).toHaveLength(1)
+    expect(translateText).not.toHaveBeenCalled()
+
+    finishClose()
+    await pending
+    expect(mtranConfigs).toHaveLength(2)
+    expect(translateText).toHaveBeenCalled()
+  })
+
+  it('keeps the package-only fallback with an explicit zero setting', async () => {
+    vi.stubEnv('RSS_TRANSLATION_ENGINE_IDLE_SECONDS', '0')
+    const fresh = await import('./article-translation')
+    await fresh.translateEventOnce(event)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(closeEngineMock).not.toHaveBeenCalled()
   })
 })
