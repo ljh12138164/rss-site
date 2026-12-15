@@ -3,10 +3,13 @@ declare module 'mtranserver' {
   interface MTranConfig {
     configDir?: string
     modelDir?: string
+    enableOfflineMode?: boolean
     cacheSize?: number
     checkUpdate?: boolean
+    fullwidthZhPunctuation?: boolean
     logConsole?: boolean
     logToFile?: boolean
+    maxSentenceLength?: number
     workerIdleTimeout?: number
   }
 

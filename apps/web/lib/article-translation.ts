@@ -1,3 +1,4 @@
+import { access, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import type { MTran } from 'mtranserver'
 import type { AiEvent } from './ai-events'
@@ -42,22 +43,48 @@ function modelPath(name: 'config' | 'models') {
   return path.join(process.cwd(), '.mtran', name)
 }
 
+async function hasCachedModel(configDir: string, modelDir: string) {
+  try {
+    await access(path.join(configDir, 'records.json'))
+    const files = await readdir(path.join(modelDir, 'en_zh'))
+    return files.length > 0
+  } catch {
+    return false
+  }
+}
+
 async function getEngine() {
   if (!enginePromise) {
     enginePromise = (async () => {
+      const configDir = process.env.MT_CONFIG_DIR ?? modelPath('config')
+      const modelDir = process.env.MT_MODEL_DIR ?? modelPath('models')
+      const enableOfflineMode =
+        process.env.MT_OFFLINE === 'true'
+          ? true
+          : process.env.MT_OFFLINE === 'false'
+            ? false
+            : await hasCachedModel(configDir, modelDir)
+      // mtranserver captures cacheSize when its module-level LRUCache initializes at import time.
+      process.env.MT_CACHE_SIZE ??= '2048'
       const { MTran } = await import('mtranserver')
       const engine = new MTran({
-        configDir: process.env.MT_CONFIG_DIR ?? modelPath('config'),
-        modelDir: process.env.MT_MODEL_DIR ?? modelPath('models'),
-        cacheSize: 32,
+        configDir,
+        modelDir,
+        enableOfflineMode,
+        cacheSize: 2048,
         checkUpdate: false,
+        fullwidthZhPunctuation: false,
         logConsole: false,
         logToFile: false,
-        workerIdleTimeout: 300
+        maxSentenceLength: 2048,
+        // Keep engine resident within 32-bit setTimeout bounds (0 would destroy it immediately).
+        workerIdleTimeout: 604800
       })
       try {
         await engine.init()
-        await engine.downloadModel('en', 'zh')
+        if (!enableOfflineMode) {
+          await engine.downloadModel('en', 'zh')
+        }
         return engine
       } catch (error) {
         await engine.close().catch(() => undefined)
@@ -117,8 +144,7 @@ export async function translateArticle(
         total: blocks.length
       })
     }
-    const joined = renderArticleContent(translatedBlocks.join(''), article.url, section)
-    finalContentHtml = joined || null
+    finalContentHtml = translatedBlocks.join('') || null
   }
 
   let translatedSummary: string | null = null
