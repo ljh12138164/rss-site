@@ -7,6 +7,7 @@ const engine = new MTran({
   configDir: process.env.MT_CONFIG_DIR ?? path.join(webRoot, '.mtran/config'),
   modelDir: process.env.MT_MODEL_DIR ?? path.join(webRoot, '.mtran/models'),
   checkUpdate: false,
+  logConsole: false,
   logToFile: false
 })
 try {
