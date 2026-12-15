@@ -34,7 +34,7 @@ interface InFlightArticleTranslation {
   listeners: Set<(event: TranslationStreamEvent) => void>
 }
 
-let enginePromise: Promise<MTran> | undefined
+let mtranPromise: Promise<MTran> | undefined
 let engineClosing: Promise<void> | undefined
 let engineIdleTimer: ReturnType<typeof setTimeout> | undefined
 let activeEngineTranslations = 0
@@ -58,9 +58,9 @@ async function hasCachedModel(configDir: string, modelDir: string) {
   }
 }
 
-async function getEngine() {
-  if (!enginePromise) {
-    enginePromise = (async () => {
+async function getMTran() {
+  if (!mtranPromise) {
+    mtranPromise = (async () => {
       const configDir = process.env.MT_CONFIG_DIR ?? modelPath('config')
       const modelDir = process.env.MT_MODEL_DIR ?? modelPath('models')
       const enableOfflineMode =
@@ -97,11 +97,11 @@ async function getEngine() {
         throw error
       }
     })().catch((error) => {
-      enginePromise = undefined
+      mtranPromise = undefined
       throw error
     })
   }
-  return enginePromise
+  return mtranPromise
 }
 
 function engineIdleSeconds() {
@@ -112,17 +112,18 @@ function engineIdleSeconds() {
 }
 
 function scheduleIdleEngineClose() {
-  if (activeEngineTranslations !== 0 || !enginePromise) return
+  const initializedMTran = mtranPromise
+  if (activeEngineTranslations !== 0 || !initializedMTran) return
   const idleSeconds = engineIdleSeconds()
   if (idleSeconds === 0) return
 
   engineIdleTimer = setTimeout(() => {
     engineIdleTimer = undefined
-    // MTran.close() clears shared package state, so new callers must wait for it.
-    engineClosing = enginePromise
-      ?.then((engine) => engine.close())
+    // In MTran 4.0.33, close() releases native engines, not initialized model metadata.
+    // Keep the wrapper so online mode does not fetch model records again on the next request.
+    engineClosing = initializedMTran
+      .then((mtran) => mtran.close())
       .catch((error) => console.warn('Failed to close idle translation engine', error))
-    enginePromise = undefined
   }, idleSeconds * 1000)
   engineIdleTimer.unref()
 }
@@ -133,7 +134,7 @@ async function translateWithMTran(text: string, html = false) {
   activeEngineTranslations++
   try {
     await engineClosing
-    const engine = await getEngine()
+    const engine = await getMTran()
     return await engine.translate('en', 'zh', text, html)
   } finally {
     activeEngineTranslations--
