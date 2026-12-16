@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Redis } from 'ioredis'
@@ -10,7 +10,11 @@ import { describe, expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: state.client }) }))
 
-import { processNewsEventBatch, pruneNewsEventDatabase } from './news-event-processing'
+import {
+  processNewsEventBatch,
+  pruneNewsEventDatabase,
+  pruneNewsEventMemoryAndDisk
+} from './news-event-processing'
 import {
   listNewsEvents,
   readNewsEvent,
@@ -321,6 +325,30 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         expect(pruned.withdrawnInputs).toBe(1)
         expect(pruned.deletedVectors).toBe(1)
         expect(pruned.deletedInputs).toBeGreaterThanOrEqual(1)
+
+        // Exercise disk retention using the actual PostgreSQL streaming result.
+        const [{ cache_key: retainedKey }] = await sql<{ cache_key: string }[]>`
+          select cache_key from private.news_event_vectors limit 1`
+        const sweepDir = join(dir, 'retention-fixture')
+        await mkdir(sweepDir)
+        const retainedFile = join(sweepDir, retainedKey)
+        const staleFile = join(sweepDir, 'f'.repeat(64))
+        const recentKey = 'e'.repeat(64)
+        await Promise.all(
+          [retainedFile, staleFile, join(sweepDir, recentKey)].map((file) => writeFile(file, ''))
+        )
+        const expiredMtime = new Date(Date.now() - 8 * 86_400_000)
+        await Promise.all(
+          [retainedFile, staleFile].map((file) => utimes(file, expiredMtime, expiredMtime))
+        )
+        vi.stubEnv('NEWS_EVENT_CACHE_DIR', sweepDir)
+        try {
+          expect(await pruneNewsEventMemoryAndDisk(pruned.evictedIds)).toEqual({ deletedFiles: 1 })
+          expect((await readdir(sweepDir)).sort()).toEqual([retainedKey, recentKey].sort())
+        } finally {
+          vi.stubEnv('NEWS_EVENT_CACHE_DIR', dir)
+        }
+
         expect((await readNewsEvent(event.id)).map((x) => x.quote)).toEqual([
           'First report',
           'Follow-up',
