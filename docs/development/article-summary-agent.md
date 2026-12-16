@@ -98,3 +98,11 @@ https://www.npmjs.com/package/@follow-app/client-sdk/v/0.3.96
 - 超长文章明确拒绝，不把局部内容包装成全文摘要。
 - 浏览器本地缓存属于当前站点/浏览器，不能跨设备同步；过期记录按读取时清理，浏览器可能提前回收存储，缓存缺失时仍可手动请求后端。
 
+
+## 生产排查：按需总结显示「暂时无法生成总结」
+
+按需总结 Agent 通过 `WEB_APP_URL` 请求站点的 `/api/internal/agent` 读取文章，然后才调用模型。Agent 若返回 `503 Article database unavailable`，先查这条内部读稿路径，不要只看模型是否在线。
+
+当 RSS Site 与 OpenPick 共用 Docker 网络时，不能配置 `WEB_APP_URL=http://web:3000`：两个 Compose 服务都宣告了 `web` 别名，Docker DNS 可返回任一容器。误连 OpenPick 时，读稿接口返回 404，Agent 随即返回 503。生产机已验证 `http://rss-site-web-1:3000` 能唯一定位 RSS Site；其他部署应使用各自独有的内网服务名，不能固定容器 IP。
+
+更新时只替换 **Agent 服务**的 `WEB_APP_URL`，按该服务的发布流程重建 Agent 容器以加载新环境；无需重启 OpenPick。先用来源容器验证唯一解析和读稿成功，再通过 UI 做一次按需总结。不要把站点内部接口暴露到公网或在检查中打印服务令牌。
