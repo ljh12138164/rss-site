@@ -465,10 +465,13 @@ export async function pruneNewsEventMemoryAndDisk(evictedIds: readonly string[])
   for (const id of evictedIds) vectors.delete(id)
   evictExpiredMemoryVectors()
   const sql = getBusinessDatabase().client
-  const retained = await sql<
+  const live = new Set<string>()
+  // Keep one database snapshot without retaining a separate result array for the sweep.
+  await sql<
     { cache_key: string }[]
-  >`select distinct cache_key from private.news_event_vectors`
-  const live = new Set(retained.map((r) => r.cache_key))
+  >`select distinct cache_key from private.news_event_vectors`.forEach(({ cache_key }) => {
+    live.add(cache_key)
+  })
   let deletedFiles = 0
   let directory: import('node:fs').Dir
   try {

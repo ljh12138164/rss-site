@@ -317,6 +317,77 @@ describe('article translation', () => {
     expect(textA).toContain('"type":"done"')
   })
 
+  it('prepares one source and encodes each live event once, replaying progress for late subscribers', async () => {
+    const render = vi.spyOn(articleContent, 'renderArticleContent')
+    const encode = vi.spyOn(TextEncoder.prototype, 'encode')
+    const title = Promise.withResolvers<string>()
+    const body = Promise.withResolvers<string>()
+    const aborted = new AbortController()
+    translateText
+      .mockImplementationOnce(() => title.promise)
+      .mockImplementationOnce(() => body.promise)
+    try {
+      const [first, second, disconnected] = await Promise.all([
+        translateArticleStream(article, 'technology'),
+        translateArticleStream(article, 'technology'),
+        translateArticleStream(article, 'technology', aborted.signal)
+      ])
+      const receiveFirst = first.text()
+      const secondBody = second.body
+      if (!secondBody) throw new Error('Expected streaming response')
+      const firstChunkReader = secondBody.getReader()
+      title.resolve('共享标题')
+      const firstChunk = await firstChunkReader.read()
+      expect(new TextDecoder().decode(firstChunk.value)).toContain('"type":"title"')
+      aborted.abort()
+      const late = await translateArticleStream(article, 'technology')
+      body.resolve('<p>共享正文</p>')
+
+      const [complete, replayed, abortedBeforeCompletion] = await Promise.all([
+        receiveFirst,
+        late.text(),
+        disconnected.text()
+      ])
+      const eventTypes = encode.mock.calls.flatMap(([payload]) => {
+        const type = /^{"type":"(title|block|done)"/.exec(payload ?? '')?.[1]
+        return type ? [type] : []
+      })
+      expect(eventTypes).toEqual(['title', 'title', 'block', 'done'])
+      expect(render.mock.calls.filter(([html]) => html === article.contentHtml)).toHaveLength(1)
+      expect(translateText).toHaveBeenCalledTimes(2)
+      expect(replayed).toBe(complete)
+      expect(abortedBeforeCompletion).toBe(`${complete.split('\n')[0]}\n`)
+      const decoder = new TextDecoder()
+      let secondText = decoder.decode(firstChunk.value)
+      for (
+        let chunk = await firstChunkReader.read();
+        !chunk.done;
+        chunk = await firstChunkReader.read()
+      ) {
+        secondText += decoder.decode(chunk.value)
+      }
+      expect(secondText).toBe(complete)
+    } finally {
+      title.resolve('共享标题')
+      body.resolve('<p>共享正文</p>')
+      render.mockRestore()
+      encode.mockRestore()
+    }
+  })
+
+  it('does not publish a JSON job that failed preflight for a later stream to join', async () => {
+    const nonEnglish = { ...article, title: '中文标题', contentHtml: '<p>中文正文内容</p>' }
+    const render = vi.spyOn(articleContent, 'renderArticleContent')
+    try {
+      await expect(translateArticleOnce(nonEnglish, 'ai')).rejects.toThrow('ARTICLE_NOT_ENGLISH')
+      await expect(translateArticleStream(nonEnglish, 'ai')).rejects.toThrow('ARTICLE_NOT_ENGLISH')
+      expect(render.mock.calls.filter(([html]) => html === nonEnglish.contentHtml)).toHaveLength(2)
+      expect(translateText).not.toHaveBeenCalled()
+    } finally {
+      render.mockRestore()
+    }
+  })
+
   it('emits a stream error event without triggering unhandledRejection when translation fails', async () => {
     const unhandled: unknown[] = []
     const onUnhandled = (reason: unknown) => {

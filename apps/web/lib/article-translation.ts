@@ -27,11 +27,18 @@ export type TranslationStreamEvent =
   | { type: 'error'; error: string }
 
 type Translate = (text: string, html?: boolean) => Promise<string>
+type TranslationStreamListener = (event: TranslationStreamEvent, payload?: Uint8Array) => void
+
+const streamEncoder = new TextEncoder()
+
+function encodeStreamEvent(event: TranslationStreamEvent) {
+  return streamEncoder.encode(`${JSON.stringify(event)}\n`)
+}
 
 interface InFlightArticleTranslation {
   promise: Promise<ArticleTranslation>
   events: TranslationStreamEvent[]
-  listeners: Set<(event: TranslationStreamEvent) => void>
+  listeners: Set<TranslationStreamListener>
 }
 
 let mtranPromise: Promise<MTran> | undefined
@@ -280,11 +287,16 @@ function getOrStartArticleStream(
   key: string,
   article: SignalArticle,
   section: string,
-  preparedContentHtml?: string
+  validateBeforeCapacity = false
 ) {
   const existing = articleStreamsInFlight.get(key)
   if (existing) return existing
 
+  // The stream route validates before returning NDJSON, even when capacity is full.
+  // The JSON route keeps checking capacity first, as it did before.
+  const preflightHtml = validateBeforeCapacity
+    ? prepareArticleTranslation(article, section)
+    : undefined
   const state: InFlightArticleTranslation = {
     promise: Promise.resolve({ title: '', contentHtml: null, summary: null }),
     events: [],
@@ -293,18 +305,20 @@ function getOrStartArticleStream(
 
   const emit = (event: TranslationStreamEvent) => {
     state.events.push(event)
+    // Keep one-subscriber encoding on its existing path. Shared HTTP chunks are read-only;
+    // don't store encoded bytes alongside progress events.
+    const payload = state.listeners.size > 1 ? encodeStreamEvent(event) : undefined
     for (const listener of state.listeners) {
-      listener(event)
+      listener(event, payload)
     }
   }
 
-  const promise = runTranslationOnce(key, async () => {
+  const translate = async (contentHtml: string) => {
     try {
-      // The streaming route already validated before returning an HTTP success response.
       const result = await translatePreparedArticle(
         article,
         section,
-        preparedContentHtml ?? prepareArticleTranslation(article, section),
+        contentHtml,
         translateWithMTran,
         emit
       )
@@ -318,9 +332,16 @@ function getOrStartArticleStream(
           : '暂时无法翻译，请稍后重试'
       emit({ type: 'error', error: message })
       throw error
-    } finally {
-      articleStreamsInFlight.delete(key)
     }
+  }
+
+  // Validate synchronously before publishing the job. A failed JSON preflight must not leave
+  // an invalid job behind for later stream callers to join.
+  const promise = runTranslationOnce(key, () =>
+    translate(preflightHtml ?? prepareArticleTranslation(article, section))
+  ).finally(() => {
+    articleStreamsInFlight.delete(key)
+    state.events.length = 0
   })
 
   // Stream callers read `emit({ type: 'error' })` without awaiting `promise`; handle rejection here
@@ -358,9 +379,8 @@ export async function translateArticleStream(
     return new Response(payload, { headers: STREAM_HEADERS })
   }
 
-  const contentHtml = prepareArticleTranslation(article, section)
-  const job = getOrStartArticleStream(key, article, section, contentHtml)
-  let listener: ((event: TranslationStreamEvent) => void) | undefined
+  const job = getOrStartArticleStream(key, article, section, true)
+  let listener: TranslationStreamListener | undefined
   let onAbort: (() => void) | undefined
 
   const cleanup = () => {
@@ -381,9 +401,9 @@ export async function translateArticleStream(
         return
       }
       let closed = false
-      const push = (event: TranslationStreamEvent) => {
+      const push: TranslationStreamListener = (event, payload) => {
         if (closed) return
-        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+        controller.enqueue(payload ?? encoder.encode(`${JSON.stringify(event)}\n`))
         if (event.type === 'done' || event.type === 'error') {
           closed = true
           cleanup()
