@@ -228,7 +228,7 @@ export function ArticleReader({
                   key={summaryKey}
                   cacheKey={summaryKey}
                   articleId={article.id}
-                  automatic={section.id === 'news'}
+                  automatic
                 />
               ) : undefined
             }

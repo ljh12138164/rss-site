@@ -261,7 +261,7 @@ async function processSummary(signal: AbortSignal): Promise<WorkOutcome | undefi
   if (!job) return
 
   try {
-    const toText = (html: string) => articleSummaryText(renderArticleContent(html, job.url, 'news'))
+    const toText = (html: string) => articleSummaryText(renderArticleContent(html, job.url))
     const body = toText(job.content_html ?? '')
     const basis = body ? 'content' : 'excerpt'
     const text = (body || toText(job.summary ?? '')).slice(0, 4500)

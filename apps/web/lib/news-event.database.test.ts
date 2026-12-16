@@ -367,6 +367,66 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         expect((await processNewsEventBatch()).repaired).toBe(1)
         expect((await processNewsEventBatch()).repaired).toBe(1)
         expect((await processNewsEventBatch()).repaired).toBe(0)
+
+        vi.stubEnv('REDIS_URL', '')
+        const sitewideSummaryMigration = readFileSync(
+          new URL(
+            '../../../deploy/postgres/migrations/044-sitewide-article-summaries.sql',
+            import.meta.url
+          ),
+          'utf8'
+        )
+        const previousSummaries = await sql`select * from private.news_article_summaries
+          order by article_id`
+        await sql.unsafe(sitewideSummaryMigration)
+        expect(
+          await sql`select * from private.news_article_summaries
+          order by article_id`
+        ).toEqual(previousSummaries)
+        await sql`update signal_articles set title='Edited historical article'
+          where source_key='other'`
+        expect(
+          await sql`select * from private.news_article_summaries
+          order by article_id`
+        ).toEqual(previousSummaries)
+
+        const allSections = ['ai', 'finance', 'games', 'news', 'social', 'technology']
+        const queued = await sql<{ id: string; section: string }[]>`
+          insert into signal_articles(section, source_key, title, content_html)
+          select section, 'sitewide-' || section, 'New ' || section || ' article', ${content}
+          from unnest(${allSections}::text[]) as section
+          returning id, section`
+        const finance = queued.find((row) => row.section === 'finance')
+        if (!finance) throw new Error('Missing new finance article')
+        const [short] = await sql`insert into signal_articles(section, source_key, title, summary)
+          values('finance','sitewide-short','Short item','Brief update.') returning id`
+        // Replaying the ordered migrations must not duplicate work or narrow the queue.
+        await sql.unsafe(summaryMigration)
+        await sql.unsafe(sitewideSummaryMigration)
+        expect(
+          await sql`select article_id from private.news_article_summaries where not finished`
+        ).toHaveLength(7)
+        for (const row of queued) {
+          expect(await readNewsSummary(row.id)).toBeNull()
+        }
+        expect((await processNewsEventBatch()).summarized).toBe(6)
+        for (const row of queued) {
+          expect(await readNewsSummary(row.id, 'zh-CN')).toEqual({
+            ...summary.zh,
+            basis: 'content'
+          })
+          expect(await readNewsSummary(row.id, 'en')).toEqual({ ...summary.en, basis: 'content' })
+        }
+        expect(
+          await sql`select finished, result from private.news_article_summaries
+          where article_id=${short.id}`
+        ).toEqual([{ finished: true, result: null }])
+        await sql`update signal_articles set section='technology' where id=${finance.id}`
+        expect(await readNewsSummary(finance.id, 'en')).toEqual({ ...summary.en, basis: 'content' })
+        await sql`update signal_articles set title='Corrected finance article' where id=${finance.id}`
+        expect(await readNewsSummary(finance.id, 'en')).toBeNull()
+        expect((await processNewsEventBatch()).summarized).toBe(1)
+        expect(await readNewsSummary(finance.id, 'en')).toEqual({ ...summary.en, basis: 'content' })
       } finally {
         if (redis) {
           await redis.del(key, enKey)
