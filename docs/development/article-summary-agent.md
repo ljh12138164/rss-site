@@ -106,3 +106,10 @@ https://www.npmjs.com/package/@follow-app/client-sdk/v/0.3.96
 当 RSS Site 与 OpenPick 共用 Docker 网络时，不能配置 `WEB_APP_URL=http://web:3000`：两个 Compose 服务都宣告了 `web` 别名，Docker DNS 可返回任一容器。误连 OpenPick 时，读稿接口返回 404，Agent 随即返回 503。生产机已验证 `http://rss-site-web-1:3000` 能唯一定位 RSS Site；其他部署应使用各自独有的内网服务名，不能固定容器 IP。
 
 更新时只替换 **Agent 服务**的 `WEB_APP_URL`，按该服务的发布流程重建 Agent 容器以加载新环境；无需重启 OpenPick。先用来源容器验证唯一解析和读稿成功，再通过 UI 做一次按需总结。不要把站点内部接口暴露到公网或在检查中打印服务令牌。
+
+## 2026-12-17：详情页重试优先走 Mac 模型
+
+- `POST /api/articles/summarize` 仍只接受文章 ID 和语言。RSS Site 按 ID 读取入库正文；如果已有自动摘要，直接返回。没有自动摘要的旧文章也能按需用 Mac MiniCPM 生成。手动只生成当前阅读语言，Redis 按语言和内容指纹缓存校验通过的结果。
+- 单个 Web 进程同一时间最多发起一个交互式 Mac 总结，不创建自动任务、不补跑旧文章，不改自动 Worker 的调度。如正文超出本地路径限制、Mac 忙或调用失败，仍走原 Agent。Skill 总结不变。
+- 浏览器的 NDJSON 协议保持兼容；Mac 已校验的完整结果直接返回 `done`，不伪造流式草稿。应用只记录模型 HTTP 状态码和脱敏错误类别，不记录响应或凭据。
+- 复现：游侠网《识质存在》文章于全站自动摘要上线前入库，无自动任务。浏览器重试读稿成功后，Gemma 上游返回 503，原备用路径也失败，流末尾仅有错误。排查这种报错时应同时验证真正的 `POST` 与流末尾是否有 `done`，只看模型列表或 HTTP 200 都不够。

@@ -9,6 +9,12 @@ const knownReasons = new Set([
   'Business database is not configured'
 ])
 
+export class NewsModelHttpError extends Error {
+  constructor(readonly status: number) {
+    super('news model unavailable')
+  }
+}
+
 export function logNewsFailure(stage: string, error: unknown) {
   let reason = 'unknown'
   if (error instanceof Error) {
@@ -33,5 +39,9 @@ export function logNewsFailure(stage: string, error: unknown) {
     )
       reason = error.name
   }
-  console.error('news-events', { stage, reason })
+  console.error('news-events', {
+    stage,
+    reason,
+    ...(error instanceof NewsModelHttpError ? { status: error.status } : {})
+  })
 }

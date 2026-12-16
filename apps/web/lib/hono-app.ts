@@ -37,6 +37,7 @@ import {
   parseArticleFilter,
   parseHomeCursor
 } from './home-articles'
+import { readMacArticleSummary } from './mac-article-summary'
 import { listNewsEvents, readNewsEvent, readNewsEventTimelines } from './news-event-repository'
 import { readNewsSummary } from './news-summary-cache'
 import { getNewsArticle } from './signal-article'
@@ -176,9 +177,21 @@ export const app = new Hono()
     c.header('Cache-Control', 'no-store')
     const { id, locale } = c.req.valid('json')
     try {
-      if (c.req.header('accept')?.includes('application/x-ndjson'))
-        return await requestArticleSummaryStream(id, c.req.raw.signal, 'article', locale)
-      const summary = await requestArticleSummary(id, c.req.raw.signal, 'article', locale)
+      const signal = AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(125_000)])
+      const streaming = c.req.header('accept')?.includes('application/x-ndjson')
+      const local = await readMacArticleSummary(id, signal, locale)
+      if (local) {
+        if (!streaming) return c.json({ summary: local }, 200)
+        return new Response(`${JSON.stringify({ type: 'done', summary: local })}\n`, {
+          headers: {
+            'content-type': 'application/x-ndjson; charset=utf-8',
+            'cache-control': 'no-store',
+            'x-accel-buffering': 'no'
+          }
+        })
+      }
+      if (streaming) return await requestArticleSummaryStream(id, signal, 'article', locale)
+      const summary = await requestArticleSummary(id, signal, 'article', locale)
       return c.json({ summary }, 200)
     } catch (error) {
       if (error instanceof SummaryRequestError && error.status === 404)
