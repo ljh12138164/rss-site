@@ -150,7 +150,29 @@ grep -iq '^cache-control: .*no-store' <<<"$md_headers"
 grep -iq '^vary: .*accept' <<<"$md_headers"
 test "$(curl -fsS -o /dev/null -w '%{content_type}' -H 'Accept: text/markdown;q=0' "$article_url")" = 'text/html; charset=utf-8'
 unset article_md md_headers
-# Exercise the packaged Bun worker twice against the empty news queue.
+# Exercise the packaged worker without making live Mac model requests.
+# Since all sections now enqueue, the 4 MiB indexability fixture is also a summary job.
+docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
+set role rss_site_app;
+do $summary_smoke$ begin
+  update private.news_article_summaries as job set retry_at = 'infinity'
+  from public.signal_articles as article
+  where job.article_id = article.id and article.source = 'github-blog'
+    and article.source_key = 'body-limit-large' and not job.finished;
+  if not found then
+    raise exception 'New technology article did not enqueue an automatic summary';
+  end if;
+  if exists (
+    select from private.news_article_summaries as job
+    join public.signal_articles as article on article.id = job.article_id
+    where article.source = 'github-blog' and article.source_key = 'body-limit-existing'
+  ) then
+    raise exception 'An existing technology article was unexpectedly backfilled';
+  end if;
+end $summary_smoke$;
+insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)
+values ('finance', 'wallstreetcn', 'summary-smoke-short', 'Short fixture', 'https://example.com/short', 'Tiny fixture.', '<p>Tiny fixture.</p>');
+SQL
 docker exec "$WEB" printenv NEWS_EVENT_WORKER_PATH | grep -Fxq /app/apps/web/scripts/news-event-worker.mjs
 news_url=http://127.0.0.1:18101/cron/maintenance/news-events
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$news_url")" = 401
@@ -159,6 +181,11 @@ for _ in 1 2; do
 done
 docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
   "select count(*) between 1 and 2 from pg_stat_activity where application_name='rss-site-news-events'" | grep -Fxq t
+docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
+  "select job.finished and job.result is null and job.failures = 0
+   from private.news_article_summaries as job
+   join public.signal_articles as article on article.id = job.article_id
+   where article.source = 'wallstreetcn' and article.source_key = 'summary-smoke-short'" | grep -Fxq t
 
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
