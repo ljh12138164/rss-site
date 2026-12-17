@@ -6,13 +6,14 @@ import { createPageMetadata } from '../../lib/seo'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: 'GitHub 中文开源项目周榜',
+  title: 'GitHub Trending 中文开源项目周榜',
   description:
-    '每日更新的 GitHub Trending 中文开源项目榜单，查看仓库中文简介、编程语言、Stars 增长与 Forks 趋势。',
+    '查看 GitHub Trending 的中文项目周榜，了解热门开源项目的用途、编程语言、Stars 和 Forks，并直接访问 GitHub 仓库。',
   path: '/github'
 })
 
-export function GithubRankingHeader() {
+export function GithubRankingHeader({ loading = false }: { loading?: boolean }) {
+  const Title = loading ? 'p' : 'h1'
   return (
     <header className="mb-6 flex flex-wrap items-center gap-2.5 border-b border-border pb-4">
       <span
@@ -20,9 +21,14 @@ export function GithubRankingHeader() {
         className="size-3 shrink-0 rounded-full"
         style={{ backgroundColor: 'var(--line-tech)' }}
       />
-      <h1 className="headline-display text-2xl text-foreground sm:text-3xl">
+      <Title className="headline-display text-2xl text-foreground sm:text-3xl">
         <TranslatedText id="home.githubTitle" />
-      </h1>
+      </Title>
+      {!loading && (
+        <p className="w-full text-sm leading-6 text-muted-foreground">
+          <TranslatedText id="home.githubDescription" />
+        </p>
+      )}
     </header>
   )
 }

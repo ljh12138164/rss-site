@@ -7,7 +7,7 @@ import { createPageMetadata } from '../../lib/seo'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = createPageMetadata({
-  title: '每日 AI 科技早报与往期日报归档',
+  title: 'AI 科技早报 · 今日要闻与往期日报',
   description:
     '每日定时汇总 AI 大模型、科技工程与重要新闻精选摘要，支持按日期回溯往期日报并核对原始报道链接。',
   path: '/daily'
@@ -35,7 +35,21 @@ export default async function DailyPage() {
   return (
     <SiteShell>
       <section className="mx-auto max-w-3xl space-y-6">
-        <h1 className="headline-display text-3xl">每日精选与往期日报</h1>
+        <header>
+          <h1 className="headline-display text-3xl">
+            <TranslatedText id="daily.archiveTitle" />
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <TranslatedText id="daily.archiveDescription" />{' '}
+            <a
+              className="text-primary hover:underline"
+              href="/feeds/daily.xml"
+              type="application/rss+xml"
+            >
+              <TranslatedText id="daily.archiveRss" />
+            </a>
+          </p>
+        </header>
         <section className="space-y-2 rounded-sm border border-border bg-card p-5">
           <h2 className="text-lg font-semibold">
             <HoverPrefetchLink

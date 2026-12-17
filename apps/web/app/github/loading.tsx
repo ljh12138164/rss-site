@@ -5,7 +5,7 @@ import { GithubRankingHeader } from './page'
 export default function GithubRankingLoading() {
   return (
     <SiteShell>
-      <GithubRankingHeader />
+      <GithubRankingHeader loading />
       <SectionLoading />
     </SiteShell>
   )
