@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-17 减少新闻复核读盘和图片探测内存峰值
+
+- [feat/ecs-memory-pressure](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fecs-memory-pressure) → `master`，见[开发记录](docs/development/ecs-memory-pressure.md)。复核索引和图片探测已通过本地验证。待审，发布后对比周期性读盘、内存压力和图片延迟。
+
 ## 2026-12-15 恢复 MTran 本地翻译并修复流式异常
 
 - [feat/restore-mtran-translation](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Frestore-mtran-translation) → master。回退 PR #175 外部 LLM 翻译（避免 Mac 模型并发抢占与网关 503），恢复容器内 `mtranserver@4.0.33` 与 `mtran-data` 卷，修复 `getOrStartArticleStream` 流式失败触发 `unhandledRejection` 的漏洞，并将 `MTran` 调优为本地模型离线直读、7 天引擎常驻、2048 句缓存/分句阈值与关闭后处理的最高性能配置。见[开发记录](docs/development/restore-mtran-translation.md)。
