@@ -75,6 +75,25 @@ describe.skipIf(!process.env.DAILY_REPORT_TEST_DATABASE_URL)(
       await admin.unsafe(`drop schema if exists ${schema} cascade;drop role if exists ${role};`)
       await admin.end()
     }, 30000)
+    it('excludes Toutiao before analysis even when an eligible social article is newer', async () => {
+      await admin.unsafe(
+        `insert into ${schema}.signal_articles values($1,'toutiao','social',$2,$3,null,$4,null,now(),now(),now(),true)`,
+        [
+          '00000000-0000-4000-8000-000000000099',
+          '今日头条报道',
+          'https://example.com/toutiao',
+          `<p>${'符合热榜正文抓取条件的有效文字。'.repeat(12)}</p>`
+        ]
+      )
+      await refreshHotRanking(analyze)
+      const articles = analyze.mock.calls.flatMap(([batch]) => batch.articles)
+      expect(articles).toHaveLength(3)
+      expect(articles.some((article) => article.source === 'toutiao')).toBe(false)
+      const ranking = await getHotRanking()
+      if (ranking.state !== 'ready') throw new Error('Expected ranking')
+      expect(ranking.articleCount).toBe(3)
+    })
+
     it('publishes once under concurrent claims, caches analysis and can be read by the app role', async () => {
       await Promise.all([refreshHotRanking(analyze), refreshHotRanking(analyze)])
       expect(analyze).toHaveBeenCalledTimes(1)

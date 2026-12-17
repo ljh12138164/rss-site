@@ -154,6 +154,10 @@ unset article_md md_headers
 # Since all sections now enqueue, the 4 MiB indexability fixture is also a summary job.
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;
+-- Old reported time keeps this fixture out of the independent timeline queue.
+insert into public.signal_articles (section, source, source_key, title, url, summary, content_html, published_at)
+values ('news', 'baidu', 'summary-smoke-baidu', 'Baidu trend fixture', 'https://example.com/baidu-trend', '',
+        '<p>' || repeat('A long trend-card fixture sentence. ', 16) || '</p>', now() - interval '100 days');
 do $summary_smoke$ begin
   update private.news_article_summaries as job set retry_at = 'infinity'
   from public.signal_articles as article
@@ -168,6 +172,16 @@ do $summary_smoke$ begin
     where article.source = 'github-blog' and article.source_key = 'body-limit-existing'
   ) then
     raise exception 'An existing technology article was unexpectedly backfilled';
+  end if;
+  if not exists (
+    select from public.signal_articles
+    where source = 'baidu' and source_key = 'summary-smoke-baidu'
+  ) or exists (
+    select from private.news_article_summaries job
+    join public.signal_articles article on article.id = job.article_id
+    where article.source = 'baidu' and article.source_key = 'summary-smoke-baidu'
+  ) then
+    raise exception 'Baidu article must be ingested without an automatic summary job';
   end if;
 end $summary_smoke$;
 insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)

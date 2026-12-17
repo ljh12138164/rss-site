@@ -400,16 +400,61 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
         if (!finance) throw new Error('Missing new finance article')
         const [short] = await sql`insert into signal_articles(section, source_key, title, summary)
           values('finance','sitewide-short','Short item','Brief update.') returning id`
+        const baiduPolicyMigration = readFileSync(
+          new URL(
+            '../../../deploy/postgres/migrations/045-exclude-baidu-auto-summaries.sql',
+            import.meta.url
+          ),
+          'utf8'
+        )
+        const [legacyBaidu, completedBaidu] = await sql`
+          insert into signal_articles(section, source, source_key, title, content_html, published_at)
+          values ('news', 'baidu', 'baidu-pending', 'Old pending card', ${content}, now()-interval '100 days'),
+                 ('news', 'baidu', 'baidu-completed', 'Old completed card', ${content}, now()-interval '100 days')
+          returning id`
+        const [pendingBefore] = await sql`select revision from private.news_article_summaries
+          where article_id=${legacyBaidu.id}`
+        await sql`update private.news_article_summaries set finished=true, result='{"preserved":true}'
+          where article_id=${completedBaidu.id}`
+        await sql.unsafe(baiduPolicyMigration)
+        const [newBaidu] =
+          await sql`insert into signal_articles(section, source, source_key, title, content_html, published_at)
+          values('news','baidu','baidu-new','Long new trend card',${content},now()-interval '100 days') returning id`
+        await sql`update signal_articles set title='Updated trend card' where id in (${newBaidu.id},${legacyBaidu.id})`
+        expect(
+          await sql`select finished, result, revision from private.news_article_summaries
+          where article_id=${legacyBaidu.id}`
+        ).toEqual([
+          {
+            finished: true,
+            result: null,
+            revision: expect.not.stringMatching(pendingBefore.revision)
+          }
+        ])
+        expect(
+          await sql`select finished, result from private.news_article_summaries
+          where article_id=${completedBaidu.id}`
+        ).toEqual([{ finished: true, result: { preserved: true } }])
+        expect(
+          await sql`select article_id from private.news_article_summaries
+          where article_id=${newBaidu.id}`
+        ).toEqual([])
         // Replaying the ordered migrations must not duplicate work or narrow the queue.
         await sql.unsafe(summaryMigration)
         await sql.unsafe(sitewideSummaryMigration)
+        await sql.unsafe(baiduPolicyMigration)
         expect(
           await sql`select article_id from private.news_article_summaries where not finished`
         ).toHaveLength(7)
         for (const row of queued) {
           expect(await readNewsSummary(row.id)).toBeNull()
         }
-        expect((await processNewsEventBatch()).summarized).toBe(6)
+        // The same worker also services timeline and repair jobs, so do not require one tick.
+        let summarized = 0
+        for (let tick = 0; tick < 2 && summarized < 6; tick++) {
+          summarized += (await processNewsEventBatch()).summarized
+        }
+        expect(summarized).toBe(6)
         for (const row of queued) {
           expect(await readNewsSummary(row.id, 'zh-CN')).toEqual({
             ...summary.zh,

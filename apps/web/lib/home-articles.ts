@@ -12,6 +12,7 @@ import { sql } from 'drizzle-orm'
 import type { HotRanking } from '../../../shared/hot-ranking'
 import { type ArticleFilter, articleSections } from './article-filter'
 import { readBusinessRows } from './business-db'
+import { isHomeEditorialSource } from './home-source-policy'
 import type { HotItem } from './hot-feed'
 import { getHotRanking } from './hot-ranking'
 import { createThumbnailProxyUrl } from './image-proxy'
@@ -368,7 +369,7 @@ export async function getHomeDigest(signal?: AbortSignal): Promise<HomeDigest> {
     ...homeSections.map(({ path, sources: sectionSources }) =>
       fetchLatestBySection(
         path.slice(1),
-        sectionSources.map((source) => source.id),
+        sectionSources.map((source) => source.id).filter(isHomeEditorialSource),
         3,
         signal
       ).catch(() => [] as HomeArticle[])
