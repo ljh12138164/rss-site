@@ -10,9 +10,9 @@ import { aiSources } from '../../lib/technology-sources'
 export const dynamic = 'force-dynamic'
 
 export const metadata = createPageMetadata({
-  title: 'AI 最新动态与大模型前沿资讯',
+  title: 'AI 新闻与大模型最新发布',
   description:
-    '汇集 OpenAI、Anthropic、Google DeepMind、Hugging Face 与机器之心等 AI 官方博客、大模型发布与前沿研究动态。',
+    '追踪大模型发布、产品更新和研究进展，汇集 OpenAI、ChatGPT、Claude、DeepSeek、Gemini 与通义千问等来源，可按平台查看原文或订阅 RSS。',
   path: '/ai'
 })
 

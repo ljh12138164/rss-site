@@ -76,9 +76,9 @@
     "ai": {
       "title": "AI",
       "shortTitle": "AI",
-      "pageTitle": "AI 最新动态",
+      "pageTitle": "AI 新闻与大模型最新发布",
       "mcpTitle": "AI 动态",
-      "description": "OpenAI、ChatGPT、Anthropic、DeepSeek、GLM、Gemini 与 Qwen 的官方动态"
+      "description": "追踪大模型发布、ChatGPT 新功能与 AI 研究进展，可按 OpenAI、Claude、DeepSeek、GLM、Gemini、通义千问等来源查看原文。"
     },
     "technology": {
       "title": "科技",
@@ -259,11 +259,17 @@
     "vgc": "主机与 PC 游戏新闻、攻略、评测和专题，英文全文"
   },
   "sourcePage": {
-    "openaiTitle": "OpenAI 最新动态与官方文章",
+    "openaiTitle": "OpenAI 最新动态与开发者博客",
     "chatgptTitle": "ChatGPT 更新日志与新功能",
+    "anthropicTitle": "Claude 最新动态与 Anthropic 公告",
+    "deepseekTitle": "DeepSeek 最新消息与官方公告",
+    "geminiTitle": "Gemini 最新动态与 Google AI 博客",
+    "qwenTitle": "通义千问 Qwen 最新动态",
+    "chatgptReleaseNotes": "查看 OpenAI 官方更新日志",
+    "sourceRss": "订阅 {name} RSS",
     "aiDescriptionTemplate": "{name}：{description}。",
     "aiLeaderboardBanner": "AI 大模型评测榜",
-    "viewRankings": "查看榜单"
+    "viewRankings": "查看 AI 大模型排行榜"
   },
   "home": {
     "quickChannelNav": "频道快速切换",
@@ -272,7 +278,7 @@
     "enterChannel": "进入",
     "noUpdates": "暂无更新",
     "dailyFallback": "查看今日要闻摘要与往期归档。",
-    "enterDaily": "进入日报",
+    "enterDaily": "查看 AI 科技早报",
     "fullRankings": "全榜 →",
     "modelsFallback": "主流大模型基准实测排名。",
     "trendingAcrossSources": "热门交汇",
@@ -284,7 +290,8 @@
     "reachedEnd": "已到底部",
     "noUnread": "暂无未读文章",
     "browseEarlier": "查看更早内容",
-    "githubTitle": "GitHub 中文开源排行",
+    "githubTitle": "GitHub Trending 中文开源项目周榜",
+    "githubDescription": "这份周榜选自 GitHub Trending 的中文项目。查看项目简介、编程语言和 Stars，点击项目即可到 GitHub 阅读源码。",
     "programmingLanguage": "编程语言："
   },
   "search": {
@@ -387,6 +394,9 @@
   },
   "daily": {
     "title": "今日日报",
+    "archiveTitle": "AI 科技早报 · 今日要闻与往期日报",
+    "archiveDescription": "快速浏览 AI 大模型、科技工程与重要新闻。每期附报道出处，可按日期回看。",
+    "archiveRss": "订阅 AI 科技早报 RSS",
     "emptyTitle": "暂无日报",
     "backToAll": "返回全部热点 →",
     "pastBriefings": "日报往期",
@@ -426,7 +436,8 @@
     "weekdaySun": "日"
   },
   "events": {
-    "title": "AI 时间轴",
+    "title": "AI 大模型与行业事件时间线",
+    "intro": "按时间回顾大模型发布、产品变化和行业事件。打开事件可查看背景摘要及相关新闻出处。",
     "loading": "正在加载时间轴",
     "archiveTitle": "AI 时间轴 · 更早事件",
     "backToTimeline": "返回 AI 时间轴",
@@ -443,7 +454,7 @@
     "earlierEvents": "更早事件 →"
   },
   "leaderboard": {
-    "pageTitle": "AI 模型评测榜",
+    "pageTitle": "AI 大模型排行榜",
     "updatedEvery4h": "每 4 小时更新",
     "updatedAtLabel": "最近同步",
     "faqHeading": "评测榜常见问题",

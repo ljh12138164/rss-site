@@ -8,8 +8,9 @@ import { createPageMetadata } from '../../../../lib/seo'
 export const dynamic = 'force-dynamic'
 export function generateMetadata() {
   return createPageMetadata({
-    title: 'AI 时间轴',
-    description: '按时间回顾 AI 事件、背景摘要与相关来源。',
+    title: 'AI 大模型与行业事件时间线',
+    description:
+      '按时间查看大模型发布、AI 产品更新及行业事件，回顾背景与发展过程，并核对相关新闻或官方出处。',
     path: '/ai/events'
   })
 }
@@ -29,6 +30,9 @@ export default async function EventsPage() {
           <TranslatedText id="events.title" />
         </h1>
       </header>
+      <p className="mb-5 text-sm leading-6 text-muted-foreground">
+        <TranslatedText id="events.intro" />
+      </p>
       <HydrationBoundary state={dehydrate(client)}>
         <EventTimeline initialPage={initialPage} />
       </HydrationBoundary>

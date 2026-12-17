@@ -3,7 +3,9 @@
 import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
+import { aiSourceTitleKey } from '../lib/ai-source-title-key'
 import type { OutboundReturnPath } from '../lib/outbound-link'
+import { rssSourcesPath } from '../lib/rss-selection'
 import type { SignalSectionId, SignalSource } from '../lib/technology-sources'
 import { getTransitLine } from '../lib/transit-lines'
 import { EditorialMotion } from './editorial-motion'
@@ -32,17 +34,14 @@ export function SectionLayout({
   const segments = pathname.slice(basePath.length).split('/').filter(Boolean)
   const source = sources.find((s) => s.id === segments[0])
 
+  const aiTitleKey = basePath === '/ai' && source ? aiSourceTitleKey(source.id) : undefined
+  const sourceRssPath = basePath === '/ai' && source?.isArticle ? rssSourcesPath([source.id]) : null
   const sourceDescription = source ? tSources(source.id) : undefined
   const sourceText =
     source && sourceDescription
       ? basePath === '/ai'
         ? {
-            title:
-              source.id === 'openai'
-                ? tSourcePage('openaiTitle')
-                : source.id === 'chatgpt'
-                  ? tSourcePage('chatgptTitle')
-                  : `${source.name} ${sourceDescription}`,
+            title: aiTitleKey ? tSourcePage(aiTitleKey) : `${source.name} ${sourceDescription}`,
             description: tSourcePage('aiDescriptionTemplate', {
               name: source.name,
               description: sourceDescription
@@ -117,6 +116,29 @@ export function SectionLayout({
             {source && sourceText?.description && (
               <p className="mt-2.5 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
                 {sourceText.description}
+                {basePath === '/ai' && source.id === 'chatgpt' && (
+                  <>
+                    {' '}
+                    <a
+                      className="inline-block text-primary underline-offset-2 hover:underline"
+                      href="https://help.openai.com/en/articles/6825453-chatgpt-release-notes"
+                    >
+                      {tSourcePage('chatgptReleaseNotes')}
+                    </a>
+                  </>
+                )}
+                {sourceRssPath && (
+                  <>
+                    {' '}
+                    <a
+                      className="inline-block text-primary underline-offset-2 hover:underline"
+                      href={sourceRssPath}
+                      type="application/rss+xml"
+                    >
+                      {tSourcePage('sourceRss', { name: source.name })}
+                    </a>
+                  </>
+                )}
               </p>
             )}
           </div>

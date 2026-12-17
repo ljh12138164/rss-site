@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { PaginatedArticleFeed } from '../../../components/paginated-article-feed'
 import { SourceDetailView } from '../../../components/source-detail'
 import type { FeedResult } from '../../../lib/hot-feed'
+import { rssSourcesPath } from '../../../lib/rss-selection'
 import { createPageMetadata } from '../../../lib/seo'
 import { aiSourcePageText } from '../../../lib/source-page-text'
 import { type AiSource, getAiSource, isAiSourceId } from '../../../lib/technology-sources'
@@ -22,10 +23,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!isAiSourceId(sourceId)) notFound()
 
   const source = getAiSource(sourceId)
-  return createPageMetadata({
+  const metadata = createPageMetadata({
     ...aiSourcePageText(source),
     path: `/ai/${source.id}`
   })
+  return {
+    ...metadata,
+    alternates: {
+      ...metadata.alternates,
+      types: {
+        'application/rss+xml': [{ title: `${source.name} RSS`, url: rssSourcesPath([source.id]) }]
+      }
+    }
+  }
 }
 
 export function AiSourceView({ source, feed }: { source: AiSource; feed: FeedResult }) {

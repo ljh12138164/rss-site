@@ -76,9 +76,9 @@
     "ai": {
       "title": "AI",
       "shortTitle": "AI",
-      "pageTitle": "Latest AI updates",
+      "pageTitle": "AI news and latest model releases",
       "mcpTitle": "AI updates",
-      "description": "Official updates from OpenAI, ChatGPT, Anthropic, DeepSeek, GLM, Gemini, and Qwen"
+      "description": "Follow model releases, ChatGPT feature updates, and AI research. Browse original sources such as OpenAI, Claude, DeepSeek, GLM, Gemini, and Qwen."
     },
     "technology": {
       "title": "Technology",
@@ -259,11 +259,17 @@
     "vgc": "Full English articles on console and PC gaming news, guides, reviews, and features"
   },
   "sourcePage": {
-    "openaiTitle": "Latest OpenAI news and official articles",
+    "openaiTitle": "OpenAI news and developer blog",
     "chatgptTitle": "ChatGPT release notes and new features",
+    "anthropicTitle": "Claude updates and Anthropic announcements",
+    "deepseekTitle": "DeepSeek news and official announcements",
+    "geminiTitle": "Gemini updates and the Google AI blog",
+    "qwenTitle": "Qwen news and model updates",
+    "chatgptReleaseNotes": "Read the official OpenAI release notes",
+    "sourceRss": "Subscribe to {name} RSS",
     "aiDescriptionTemplate": "{name}: {description}.",
     "aiLeaderboardBanner": "AI model benchmarks",
-    "viewRankings": "View rankings"
+    "viewRankings": "View AI model rankings"
   },
   "home": {
     "quickChannelNav": "Quick channel navigation",
@@ -284,7 +290,8 @@
     "reachedEnd": "You’ve reached the end",
     "noUnread": "No unread articles",
     "browseEarlier": "Browse earlier stories",
-    "githubTitle": "Trending Chinese-language projects on GitHub",
+    "githubTitle": "Weekly GitHub Trending: Chinese-language projects",
+    "githubDescription": "Browse weekly Chinese-language projects from GitHub Trending. See project descriptions, programming languages, and stars, then open the source code on GitHub.",
     "programmingLanguage": "Programming language:"
   },
   "search": {
@@ -387,6 +394,9 @@
   },
   "daily": {
     "title": "Daily briefing",
+    "archiveTitle": "AI and tech daily briefing archive",
+    "archiveDescription": "Catch up on AI models, engineering, and major headlines. Each edition links to its sources and is archived by date.",
+    "archiveRss": "Subscribe to the daily briefing RSS feed",
     "emptyTitle": "No briefings yet",
     "backToAll": "All stories →",
     "pastBriefings": "Past briefings",
@@ -426,7 +436,8 @@
     "weekdaySun": "Sun"
   },
   "events": {
-    "title": "AI timeline",
+    "title": "AI model and industry events timeline",
+    "intro": "Review model releases, product changes, and AI industry events in order. Open an event for background and links to its sources.",
     "loading": "Loading the timeline",
     "archiveTitle": "AI timeline · Earlier events",
     "backToTimeline": "Back to the AI timeline",

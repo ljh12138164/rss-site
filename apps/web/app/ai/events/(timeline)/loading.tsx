@@ -6,9 +6,9 @@ export default function EventsLoading() {
   return (
     <SiteShell>
       <header className="mb-6 border-b border-border pb-6">
-        <h1 className="headline-display text-balance text-3xl sm:text-4xl">
+        <p className="headline-display text-balance text-3xl sm:text-4xl">
           <TranslatedText id="events.title" />
-        </h1>
+        </p>
       </header>
       <TranslatedRegion as="div" role="status" labelId="events.loading" className="pt-2">
         {[1, 2, 3, 4].map((item) => (

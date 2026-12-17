@@ -18,7 +18,7 @@ export const dynamic = 'force-static'
 export const revalidate = 14400
 
 export const metadata = createPageMetadata({
-  title: 'AI 大模型评测排行榜与基准对比',
+  title: 'AI 大模型排行榜 · 公开基准评测',
   description:
     '前沿大模型能力排行榜，涵盖代码编程、科研推理、办公 Agent 与知识问答等细分维度的公开基准评测。',
   path: '/leaderboard'
