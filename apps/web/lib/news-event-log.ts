@@ -5,6 +5,8 @@ const knownReasons = new Set([
   'invalid news embedding norm',
   'missing news summary',
   'invalid news summary',
+  'malformed news summary JSON',
+  'news summary truncated',
   'missing news model answer',
   'Business database is not configured'
 ])
