@@ -173,12 +173,21 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
       await sql`insert into private.news_event_vectors(input_id,version,cache_key)
         select id,version,(select cache_key from private.news_event_vectors limit 1)
         from private.news_event_inputs where status='review'`
+      const reviewIndexMigration = readFileSync(
+        new URL(
+          '../../../deploy/postgres/migrations/045-news-event-review-order.sql',
+          import.meta.url
+        ),
+        'utf8'
+      )
+      await sql.unsafe(reviewIndexMigration)
       const beforeReplay = vi.mocked(fetch).mock.calls.length
       expect(await processNewsEventBatch()).toMatchObject({
         replayed: 3,
         advanced: 1,
         completed: 0
       })
+      await sql.unsafe(reviewIndexMigration)
       expect((await processNewsEventBatch()).replayed).toBe(0)
       expect(vi.mocked(fetch).mock.calls).toHaveLength(beforeReplay)
       expect((await readNewsEvent(event.id)).map((x) => x.article)).toEqual([
