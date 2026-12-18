@@ -224,15 +224,23 @@ describe.skipIf(!testUrl)('full news backfill in an isolated PostgreSQL database
           }
           const payload = JSON.parse(String(init.body))
           expect(payload.model).toBe('MiniCPM5-15B-A2.5B')
-          const article = JSON.parse(payload.messages[1].content)
-          if (!article.text) {
+          if (payload.response_format.type === 'json_object') {
+            const article = JSON.parse(payload.messages[1].content)
+            expect(article.candidates).toBeInstanceOf(Array)
             calls.push('decide')
             return Response.json({
               choices: [{ message: { content: '{"decision":"unrelated"}' } }]
             })
           }
           calls.push('summary')
-          expect(article.text).not.toContain('<p>')
+          expect(payload.response_format).toMatchObject({
+            type: 'json_schema',
+            json_schema: { name: 'bilingual_news_summary', strict: true }
+          })
+          const article = payload.messages[1].content
+          expect(article).toMatch(/^<article><title>[^<]+<\/title><body>Agency officials announced/)
+          expect(article).not.toContain('<p>')
+          expect(article).not.toContain('&lt;p&gt;')
           if (calls.indexOf('summary') === calls.length - 1) {
             entered.resolve()
             await release.promise

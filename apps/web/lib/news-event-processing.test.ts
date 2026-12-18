@@ -277,7 +277,7 @@ describe('news-event batch budget and structured JSON requests', () => {
   })
 
   it.each([
-    ['length', 'news summary truncated at token limit'],
+    ['length', 'news summary truncated'],
     ['stop', 'malformed news summary JSON']
   ])('classifies incomplete JSON with %s finish reason', async (finish_reason, reason) => {
     const request = vi.fn(async () =>
@@ -290,6 +290,27 @@ describe('news-event batch budget and structured JSON requests', () => {
     await expect(
       summarizeNews('标题', '正文内容', 'content', AbortSignal.timeout(5_000))
     ).rejects.toThrow(reason)
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts a complete bilingual summary that closes at the token limit', async () => {
+    const output = {
+      zh: { overview: '概述', keyPoints: ['要点一', '要点二', '要点三'] },
+      en: { overview: 'Overview', keyPoints: ['One', 'Two', 'Three'] }
+    }
+    const request = vi.fn(async () =>
+      Response.json({
+        choices: [{ finish_reason: 'length', message: { content: JSON.stringify(output) } }],
+        usage: { completion_tokens: 800 }
+      })
+    )
+    vi.stubGlobal('fetch', request)
+    await expect(
+      summarizeNews('标题', '正文内容', 'content', AbortSignal.timeout(5_000))
+    ).resolves.toEqual({
+      'zh-CN': { ...output.zh, basis: 'content' },
+      en: { ...output.en, basis: 'content' }
+    })
     expect(request).toHaveBeenCalledTimes(1)
   })
 

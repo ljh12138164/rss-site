@@ -277,19 +277,20 @@ export async function summarizeNews(
         completion: result?.usage?.completion_tokens,
         total: result?.usage?.total_tokens
       })
-      if (finishReason === 'length') throw new Error('news summary truncated at token limit')
-      if (typeof raw !== 'string') throw new Error('missing news summary')
+      // The last allowed token can close a valid object. Diagnose length only if validation fails.
+      const truncated = finishReason === 'length' ? 'news summary truncated' : undefined
+      if (typeof raw !== 'string') throw new Error(truncated ?? 'missing news summary')
       let parsed: { zh?: unknown; en?: unknown } | null
       try {
         parsed = JSON.parse(raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''))
       } catch {
-        throw new Error('malformed news summary JSON')
+        throw new Error(truncated ?? 'malformed news summary JSON')
       }
       const summary = {
         'zh-CN': parsed?.zh && typeof parsed.zh === 'object' ? { ...parsed.zh, basis } : null,
         en: parsed?.en && typeof parsed.en === 'object' ? { ...parsed.en, basis } : null
       }
-      if (!isBilingualNewsSummary(summary)) throw new Error('invalid news summary')
+      if (!isBilingualNewsSummary(summary)) throw new Error(truncated ?? 'invalid news summary')
       return summary
     }
   )

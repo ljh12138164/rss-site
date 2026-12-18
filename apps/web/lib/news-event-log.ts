@@ -6,7 +6,7 @@ const knownReasons = new Set([
   'missing news summary',
   'invalid news summary',
   'malformed news summary JSON',
-  'news summary truncated at token limit',
+  'news summary truncated',
   'missing news model answer',
   'Business database is not configured'
 ])
