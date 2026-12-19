@@ -15,6 +15,7 @@ import {
 } from '../../../shared/hot-ranking'
 import { getBusinessDatabase } from './business-db'
 import { publishContent } from './content-publication'
+import { isHomeEditorialSource } from './home-source-policy'
 import { createThumbnailProxyUrl } from './image-proxy'
 
 type Cached = HotAnalysis & { hash: string }
@@ -29,9 +30,10 @@ type Raw = {
   at: string
   changed: string
 }
-const sourceIds: string[] = listSignalSources({ isArticle: true })
+const knownSourceIds: string[] = listSignalSources({ isArticle: true })
   .filter((s) => ['ai', 'technology', 'news', 'social', 'finance', 'games'].includes(s.section))
   .map((s) => s.id)
+const sourceIds = knownSourceIds.filter(isHomeEditorialSource)
 
 export function prepareHotArticle(row: Raw): HotArticle | null {
   if (!safeDailyUrl(row.url)) return null
@@ -284,7 +286,7 @@ export async function getHotRanking(): Promise<HotRanking> {
           e.references.every(
             (r) =>
               uuid.test(r.id) &&
-              sourceIds.includes(r.source) &&
+              knownSourceIds.includes(r.source) &&
               typeof r.title === 'string' &&
               safeDailyUrl(r.url)
           ) &&
@@ -292,7 +294,15 @@ export async function getHotRanking(): Promise<HotRanking> {
       )
     )
       return { state: 'unavailable' }
-    const ids = snapshot.entries.flatMap((e) => e.references.map((r) => r.id))
+    // In prior snapshots the first reference supplied the event's title, summary and image.
+    // Suppress those events, and trim secondary citations, until the normal refresh replaces them.
+    const entries = snapshot.entries
+      .filter((e) => isHomeEditorialSource(e.references[0].source))
+      .map((e) => ({
+        ...e,
+        references: e.references.filter((r) => isHomeEditorialSource(r.source))
+      }))
+    const ids = entries.flatMap((e) => e.references.map((r) => r.id))
     const existing = ids.length
       ? await getBusinessDatabase().client<
           { id: string }[]
@@ -301,7 +311,7 @@ export async function getHotRanking(): Promise<HotRanking> {
     const available = new Set(existing.map((r) => r.id))
     return {
       ...snapshot,
-      entries: snapshot.entries.map((e) => {
+      entries: entries.map((e) => {
         const thumbnailUrl = createThumbnailProxyUrl(e.imageUrl)
         return {
           ...e,

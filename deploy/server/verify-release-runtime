@@ -187,6 +187,29 @@ docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
    join public.signal_articles as article on article.id = job.article_id
    where article.source = 'wallstreetcn' and article.source_key = 'summary-smoke-short'" | grep -Fxq t
 
+# Check Baidu after the worker smoke. Inserting a news card also queues independent
+# timeline work, which is intentionally outside this automatic-summary policy.
+docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
+begin;
+set local role rss_site_app;
+insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)
+values ('news', 'baidu', 'summary-smoke-baidu', 'Baidu trend fixture', 'https://example.com/baidu-trend', '',
+        '<p>' || repeat('A long trend-card fixture sentence. ', 16) || '</p>');
+do $baidu_summary_smoke$ begin
+  if not exists (
+    select from public.signal_articles
+    where source = 'baidu' and source_key = 'summary-smoke-baidu'
+  ) or exists (
+    select from private.news_article_summaries job
+    join public.signal_articles article on article.id = job.article_id
+    where article.source = 'baidu' and article.source_key = 'summary-smoke-baidu'
+  ) then
+    raise exception 'Baidu article must be ingested without an automatic summary job';
+  end if;
+end $baidu_summary_smoke$;
+rollback;
+SQL
+
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
   -d '{"operation":"recordHotRankingGeneration","batchId":"550e8400-e29b-41d4-a716-446655440000","articleIds":["550e8400-e29b-41d4-a716-446655440001"],"phase":"analysis","model":"gemini-3.5-flash-lite","startedAt":"2026-11-11T01:00:00Z","elapsedMs":50,"status":"recovered","issueCode":"new_group","result":"{\"groupKey\":null}","resultTruncated":false}' \

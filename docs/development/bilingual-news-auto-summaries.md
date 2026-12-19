@@ -49,3 +49,7 @@
 
 - 生成双语摘要使单篇 `news.summarize` 输出 token 约翻倍，在定时抓取新稿集中入队时，会略微延长同批后台新闻事件回填的排队时间（但仍在 `60s` 单项超时内，且摘要队列空闲时不影响事件回填）。
 - 本次变更无范围外遗留后续工作，不新建独立 roadmap。
+
+## 2026-12-17: Baidu trend cards
+
+Baidu hot search is a list of trend cards. In the seven-day production sample, 525 cards entered automatic summarization and all were skipped as too short. Migration 045 keeps them out of the automatic queue at ingestion, and retires only pending Baidu jobs without removing articles or completed results. Other sources, the news-event timeline, and manual summaries keep their previous behavior.
