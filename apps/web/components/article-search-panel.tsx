@@ -48,8 +48,19 @@ const sources = [
 ].filter((source) => source.isArticle)
 const api = hc<AppType>('/')
 
-export function Highlight({ text, query }: { text: string; query: string }) {
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export function Highlight({
+  text,
+  query,
+  terms = [query]
+}: {
+  text: string
+  query: string
+  terms?: readonly string[]
+}) {
+  const escaped = (terms.length > 1 ? [query, ...terms] : [query])
+    .filter(Boolean)
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')
   if (!escaped) return text
   let offset = 0
   return text.split(new RegExp(`(${escaped})`, 'gi')).map((part, index) => {
@@ -113,7 +124,7 @@ export default function SearchPanel() {
     queryFn: async ({
       pageParam,
       signal
-    }): Promise<{ items: SearchArticle[]; hasMore: boolean }> => {
+    }): Promise<{ items: SearchArticle[]; hasMore: boolean; terms?: string[] }> => {
       const response = await api.api.search.$get(
         {
           query: {
@@ -262,12 +273,20 @@ export default function SearchPanel() {
                 className="block rounded-sm text-foreground outline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <span className="text-base font-semibold leading-6">
-                  <Highlight text={item.title} query={query} />{' '}
+                  <Highlight
+                    text={item.title}
+                    query={debouncedQuery}
+                    terms={data?.pages[0]?.terms}
+                  />{' '}
                   <ArrowRight className="inline size-3.5" aria-hidden="true" />
                 </span>
                 {item.summary && (
                   <p className="mt-1.5 text-pretty text-sm leading-6 text-muted-foreground">
-                    <Highlight text={item.summary} query={query} />
+                    <Highlight
+                      text={item.summary}
+                      query={debouncedQuery}
+                      terms={data?.pages[0]?.terms}
+                    />
                   </p>
                 )}
               </Link>

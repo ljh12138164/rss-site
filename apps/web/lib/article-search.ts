@@ -51,8 +51,45 @@ export function searchFilter(query: string) {
   return `title.ilike.${pattern},summary.ilike.${pattern}`
 }
 
-export function searchExcerpt(text: string, query: string) {
-  const position = text.toLowerCase().indexOf(query.toLowerCase())
+// Keep literal searches (including C++, %, and _) unchanged. Limit SQL predicates
+// for unspaced Chinese phrases and explicit multi-word Chinese queries.
+let chineseSegmenter: Intl.Segmenter | undefined
+
+export function searchTerms(query: string) {
+  if (!/\p{Script=Han}/u.test(query) || !/^[\p{L}\p{N}\s]+$/u.test(query)) return [query]
+  if (typeof Intl.Segmenter !== 'function') return [query]
+  chineseSegmenter ??= new Intl.Segmenter('zh', { granularity: 'word' })
+  const words = new Set<string>()
+  // Some ICU dictionaries split unknown words into individual Han characters.
+  // Keep adjacent ones together instead of matching each anywhere in an article.
+  let hanRun = ''
+  for (const { segment, isWordLike } of chineseSegmenter.segment(query)) {
+    if (!isWordLike && segment.trim()) return [query]
+    if (isWordLike && /^\p{Script=Han}$/u.test(segment)) {
+      hanRun += segment
+      continue
+    }
+    if (hanRun) words.add(hanRun)
+    hanRun = ''
+    if (isWordLike) words.add(segment)
+    if (words.size > 4) return [query]
+  }
+  if (hanRun) words.add(hanRun)
+  const terms = Array.from(words)
+  if (terms.length < 2 || terms.length > 4 || !terms.some((term) => !/^.$/u.test(term)))
+    return [query]
+  return terms.sort((a, b) => b.length - a.length)
+}
+
+export function searchExcerpt(text: string, query: string, terms: readonly string[] = [query]) {
+  const lower = text.toLowerCase()
+  let position = lower.indexOf(query.toLowerCase())
+  if (position < 0 && terms.length > 1) {
+    for (const term of terms) {
+      const match = lower.indexOf(term.toLowerCase())
+      if (match >= 0 && (position < 0 || match < position)) position = match
+    }
+  }
   const start = Math.max(0, position - 30)
   const end = start + Math.max(120, query.length + 60)
   return `${start ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
