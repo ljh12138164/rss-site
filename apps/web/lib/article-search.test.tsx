@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { Highlight } from '../components/article-search-panel'
-import { searchExcerpt, searchFilter, searchValidation } from './article-search'
+import { searchExcerpt, searchFilter, searchTerms, searchValidation } from './article-search'
 
 describe('article search', () => {
   it('validates query bounds', () => {
@@ -19,6 +19,31 @@ describe('article search', () => {
     expect(excerpt).toContain('模型')
     expect(excerpt.startsWith('…')).toBe(true)
     expect(excerpt.length).toBeLessThan(200)
+  })
+  it('tokenizes compact and mixed Chinese queries without changing literal searches', () => {
+    expect(searchTerms('量子计算硬件')).toEqual(['量子', '计算', '硬件'])
+    expect(searchTerms('苹果 AI 芯片')).toEqual(['苹果', 'AI', '芯片'])
+    for (const literal of [
+      'C++ 教程',
+      '涨10%',
+      'foo_bar 模型',
+      '10%_\\模型',
+      'English Phrase',
+      '中文²搜索',
+      '模型'
+    ]) {
+      expect(searchTerms(literal)).toEqual([literal])
+    }
+    const long = '苹果 香蕉 量子 计算 硬件'
+    expect(searchTerms(long)).toEqual([long])
+  })
+  it('shows and highlights tokens where an exact phrase does not occur', () => {
+    const query = '量子计算硬件'
+    const terms = searchTerms(query)
+    const excerpt = searchExcerpt(`${'前'.repeat(300)}量子模拟和计算的新硬件`, query, terms)
+    const html = renderToStaticMarkup(<Highlight text={excerpt} query={query} terms={terms} />)
+    expect(excerpt.startsWith('…')).toBe(true)
+    expect(html.match(/<mark /g)).toHaveLength(3)
   })
   it('highlights literals and escapes HTML', () => {
     const html = renderToStaticMarkup(<Highlight text="<script>C++ C++</script>" query="C++" />)

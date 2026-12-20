@@ -39,6 +39,35 @@ describe('search endpoint', () => {
     expect(body.items[0].summary).toContain('模型')
     expect(body.items[0].summary.length).toBeLessThan(200)
   })
+  it('requires each token in either title or summary in one database query', async () => {
+    result.data = [{ id: 'match', summary: `${'前'.repeat(300)}计算硬件` }]
+    const response = await app.request('/api/search?q=量子计算硬件')
+    expect(response.status).toBe(200)
+    expect(read).toHaveBeenCalledTimes(1)
+    const statement = new PgDialect().sqlToQuery(read.mock.calls[0][0])
+    expect(statement.sql).toMatch(
+      /\(title ilike \$\d+ or summary ilike \$\d+\)( and \(title ilike \$\d+ or summary ilike \$\d+\)){2}/
+    )
+    expect(statement.params.slice(-8, -2)).toEqual([
+      '%量子%',
+      '%量子%',
+      '%计算%',
+      '%计算%',
+      '%硬件%',
+      '%硬件%'
+    ])
+    const body = await response.json()
+    expect(body.terms).toEqual(['量子', '计算', '硬件'])
+    expect(body.items[0].summary).toContain('计算硬件')
+  })
+  it('retains one literal predicate and escapes wildcard characters', async () => {
+    const query = new URLSearchParams({ q: '模型 10%_x' })
+    const response = await app.request(`/api/search?${query}`)
+    expect(response.status).toBe(200)
+    expect((await response.json()).terms).toBeUndefined()
+    const statement = new PgDialect().sqlToQuery(read.mock.calls[0][0])
+    expect(statement.params.slice(-4, -2)).toEqual(['%模型 10\\%\\_x%', '%模型 10\\%\\_x%'])
+  })
   it('returns empty results normally and hides database errors', async () => {
     expect(
       await (await app.request(new Request('http://localhost/api/search?q=模型'))).json()

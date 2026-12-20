@@ -14,6 +14,7 @@ import {
   parseSearchScope,
   SEARCH_PAGE_SIZE,
   searchExcerpt,
+  searchTerms,
   searchValidation
 } from './article-search'
 import {
@@ -301,7 +302,11 @@ export const app = new Hono()
     }
     try {
       const sourceIds = listSignalSources({ isArticle: true }).map((source) => source.id)
-      const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`
+      const terms = searchTerms(query)
+      const matches = terms.map((term) => {
+        const pattern = `%${term.replace(/[\\%_]/g, '\\$&')}%`
+        return sql`(title ilike ${pattern} or summary ilike ${pattern})`
+      })
       c.req.raw.signal.throwIfAborted()
       const data = await readBusinessRows<SearchArticle>(sql`
         select id,title,summary,source,section,url,published_at from signal_articles
@@ -309,7 +314,7 @@ export const app = new Hono()
           sourceIds.map((id) => sql`${id}`),
           sql`, `
         )})
-          and (title ilike ${pattern} or summary ilike ${pattern})
+          and ${sql.join(matches, sql` and `)}
           ${scope.section ? sql`and section=${scope.section.slice(1)}` : sql``}
           ${scope.source ? sql`and source=${scope.source}` : sql``}
           ${c.req.query('at') ? sql`and first_seen_at<=${scope.at}::timestamptz` : sql``}
@@ -319,9 +324,10 @@ export const app = new Hono()
       return c.json({
         items: (data ?? []).slice(0, SEARCH_PAGE_SIZE).map((item) => ({
           ...item,
-          summary: item.summary ? searchExcerpt(item.summary, query) : null
+          summary: item.summary ? searchExcerpt(item.summary, query, terms) : null
         })),
-        hasMore: (data?.length ?? 0) > SEARCH_PAGE_SIZE && page < 49
+        hasMore: (data?.length ?? 0) > SEARCH_PAGE_SIZE && page < 49,
+        ...(terms.length > 1 ? { terms } : {})
       })
     } catch {
       return c.json({ error: '暂时无法搜索，请稍后重试' }, 503)
