@@ -47,7 +47,11 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   output: 'standalone',
+  // Keep on-demand ISR in Next's bounded memory LRU so high-cardinality article
+  // routes do not accumulate gigabytes of .html/.rsc/.segments files on disk.
+  cacheMaxMemorySize: 32 * 1024 * 1024,
   experimental: {
+    isrFlushToDisk: false,
     // Reuse recently visited pages in this tab without sharing RSC responses at the CDN.
     staleTimes: { dynamic: 60 },
     cpus: 2,

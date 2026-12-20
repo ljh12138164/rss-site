@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import nextConfig from '../next.config'
 import * as aiSourcePage from './ai/[source]/page'
 import * as financeSourcePage from './finance/[source]/page'
 import * as gamesSourcePage from './games/[source]/page'
@@ -22,4 +23,10 @@ it('configures all six channel source pages for on-demand runtime ISR', () => {
     expect(entry.mod.revalidate, entry.name).toBe(entry.revalidate)
     expect(entry.mod.generateStaticParams(), entry.name).toEqual([])
   }
+})
+
+it('keeps runtime ISR in a bounded memory cache instead of flushing to disk', () => {
+  expect(nextConfig.experimental?.isrFlushToDisk).toBe(false)
+  expect(nextConfig.cacheMaxMemorySize).toBeGreaterThan(0)
+  expect(nextConfig.cacheMaxMemorySize).toBeLessThanOrEqual(50 * 1024 * 1024)
 })
