@@ -11,7 +11,11 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY packages/signals packages/signals
 COPY shared shared
 COPY apps/web-nitro apps/web-nitro
-ENV SITE_URL=https://news.ljhboard.cn
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+ENV SITE_URL=https://news.ljhboard.cn \
+    NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL \
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 RUN pnpm --filter @rss-site/web-nitro build
 # Keep mtranserver isolated so Bun resolves it reliably without pnpm link traversal.
 RUN npm install --prefix /mtran-runtime --omit=dev --ignore-scripts --no-audit --no-fund mtranserver@4.0.33

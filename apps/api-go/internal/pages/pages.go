@@ -2,6 +2,8 @@ package pages
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -341,11 +343,11 @@ func (s *Service) HandleArticle(w http.ResponseWriter, r *http.Request) {
 	var id, title, rawURL, sk string
 	var img, sum, htmlBody, auth *string
 	var pubAt *time.Time
-	var firstSeen, lastSeen time.Time
+	var firstSeen, lastSeen, contentUpdated time.Time
 	var isIndexable bool
-	err := s.pool.QueryRow(ctx, `select id::text, source_key, title, url, image_url, summary, content_html, author, published_at, first_seen_at, last_seen_at, is_indexable
+	err := s.pool.QueryRow(ctx, `select id::text, source_key, title, url, image_url, summary, content_html, author, published_at, first_seen_at, last_seen_at, content_updated_at, is_indexable
 		from signal_articles where id=$1::uuid and section=$2 and source=$3 limit 1`, norm.ID, secID, srcID).
-		Scan(&id, &sk, &title, &rawURL, &img, &sum, &htmlBody, &auth, &pubAt, &firstSeen, &lastSeen, &isIndexable)
+		Scan(&id, &sk, &title, &rawURL, &img, &sum, &htmlBody, &auth, &pubAt, &firstSeen, &lastSeen, &contentUpdated, &isIndexable)
 	if err != nil {
 		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"status": 404})
 		return
@@ -354,10 +356,17 @@ func (s *Service) HandleArticle(w http.ResponseWriter, r *http.Request) {
 	if htmlBody != nil && *htmlBody != "" {
 		sanitized = content.SanitizeArticleHTML(*htmlBody, rawURL)
 	}
+	sumStr := ""
+	if sum != nil {
+		sumStr = *sum
+	}
+	hashInput, _ := json.Marshal([]any{title, sanitized, sumStr})
+	sumHash := sha256.Sum256(hashInput)
+	summaryKey := "cloudflare-qwen3-30b-a3b-fp8-zh-v2:" + srcID + ":" + id + ":" + hex.EncodeToString(sumHash[:])
 	canonPath, _ := shared.CreateArticlePath(srcID, title, id)
 	var sameSource []map[string]any
 	if rows, err := s.pool.Query(ctx, `select id::text, title, source from signal_articles
-		where source=$1 and is_indexable=true order by published_at desc nulls last, id limit 5`, srcID); err == nil {
+		where source=$1 and id<>$2::uuid and is_indexable=true order by published_at desc nulls last, id limit 5`, srcID, id); err == nil {
 		for rows.Next() {
 			var rid, rtit, rsrc string
 			if rows.Scan(&rid, &rtit, &rsrc) == nil {
@@ -376,13 +385,15 @@ func (s *Service) HandleArticle(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"status":        200,
 		"canonicalPath": canonPath,
+		"summaryKey":    summaryKey,
 		"section":       sec,
 		"source":        src,
 		"article": map[string]any{
 			"id": id, "sourceKey": sk, "title": title, "url": rawURL, "imageUrl": img,
 			"thumbnailUrl": s.attachThumb(img), "summary": sum, "contentHtml": sanitized,
 			"author": auth, "publishedAt": pubStr, "firstSeenAt": firstSeen.UTC().Format(time.RFC3339Nano),
-			"lastSeenAt": lastSeen.UTC().Format(time.RFC3339Nano), "isIndexable": isIndexable && signals.CanIndexArticleSource(srcID),
+			"lastSeenAt": lastSeen.UTC().Format(time.RFC3339Nano), "contentUpdatedAt": contentUpdated.UTC().Format(time.RFC3339Nano),
+			"isIndexable": isIndexable && signals.CanIndexArticleSource(srcID),
 		},
 		"sameSource": sameSource,
 	})
@@ -536,7 +547,18 @@ func (s *Service) getDailyArchive(ctx context.Context, date string) map[string]a
 }
 
 func (s *Service) HandleAiEvents(w http.ResponseWriter, r *http.Request) {
-	page, err := s.apiSvc.QueryEvents(r.Context(), "", "", time.Now().UTC().Format(time.RFC3339Nano))
+	rawCursor := r.URL.Query().Get("cursor")
+	var afterID, afterDate string
+	snapshot := time.Now().UTC().Format(time.RFC3339Nano)
+	if rawCursor != "" {
+		var err error
+		afterID, afterDate, snapshot, err = api.ParseEventCursor(rawCursor)
+		if err != nil {
+			httpx.WriteError(w, http.StatusNotFound, "Invalid cursor")
+			return
+		}
+	}
+	page, err := s.apiSvc.QueryEvents(r.Context(), afterID, afterDate, snapshot)
 	if err != nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "Events unavailable")
 		return
@@ -623,12 +645,23 @@ func (s *Service) HandleAiEventDetail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+var newsEventsPageRe = regexp.MustCompile(`^[1-9]\d{0,4}$`)
+
 func (s *Service) HandleNewsEvents(w http.ResponseWriter, r *http.Request) {
+	rawPage := r.URL.Query().Get("page")
+	page := 1
+	if rawPage != "" {
+		if !newsEventsPageRe.MatchString(rawPage) {
+			httpx.WriteError(w, http.StatusNotFound, "Not found")
+			return
+		}
+		page, _ = strconv.Atoi(rawPage)
+	}
 	rows, err := s.pool.Query(r.Context(), `select t.id::text, t.title, max(n.reported_at) as latest, count(distinct n.id)::int as nodes
 		from private.news_events t join private.news_event_nodes n on n.event_id=t.id
 		join private.news_event_evidence e on e.node_id=n.id
 		join private.news_event_inputs i on i.id=e.input_id and i.version=e.version and i.status<>'withdrawn'
-		group by t.id having count(distinct n.id)>=2 order by latest desc, t.id limit 50`)
+		group by t.id having count(distinct n.id)>=2 order by latest desc, t.id limit 51 offset $1`, (page-1)*50)
 	if err != nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "Unavailable")
 		return
@@ -643,7 +676,11 @@ func (s *Service) HandleNewsEvents(w http.ResponseWriter, r *http.Request) {
 			items = append(items, map[string]any{"id": id, "title": tit, "latest": latest.UTC().Format(time.RFC3339Nano), "nodes": nodes})
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+	hasNext := len(items) > 50
+	if hasNext {
+		items = items[:50]
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "page": page, "hasNext": hasNext})
 }
 
 func (s *Service) HandleNewsEventDetail(w http.ResponseWriter, r *http.Request) {
@@ -717,7 +754,24 @@ func (s *Service) HandleSkillDetail(w http.ResponseWriter, r *http.Request) {
 		}
 		rows.Close()
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"skill": sd, "related": related})
+	if sd.ContentHTML != nil && *sd.ContentHTML != "" {
+		san := content.SanitizeArticleHTML(*sd.ContentHTML, sd.UpstreamURL)
+		sd.ContentHTML = &san
+	}
+	mdVal := ""
+	if sd.SkillMarkdown != nil {
+		mdVal = *sd.SkillMarkdown
+	}
+	hashBytes, _ := json.Marshal(map[string]any{"id": id, "title": sd.Name, "content": mdVal})
+	sumHash := sha256.Sum256(hashBytes)
+	summaryKey := "skill:cloudflare-qwen3-30b-a3b-fp8-skill-zh-v2:" + hex.EncodeToString(sumHash[:])
+	feeds := s.querySectionFeeds(r.Context(), "skills", signals.SourcesBySection("skills"))
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"skill":      sd,
+		"related":    related,
+		"feeds":      feeds,
+		"summaryKey": summaryKey,
+	})
 }
 
 var (
@@ -1002,5 +1056,48 @@ func (s *Service) HandleLeaderboardDetail(w http.ResponseWriter, r *http.Request
 func (s *Service) HandleGitHub(w http.ResponseWriter, r *http.Request) {
 	gh, _ := signals.FindSource("github")
 	feeds := s.querySectionFeeds(r.Context(), "technology", []signals.Source{gh})
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"feed": feeds["github"]})
+	articles, _ := s.apiSvc.QueryArticles(r.Context(), nil, "/technology", "github", nil)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"feed": feeds["github"], "articles": articles})
+}
+
+func (s *Service) HandleArchive(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	secParam := q.Get("section")
+	srcParam := q.Get("source")
+	rawCursor := q.Get("cursor")
+	if srcParam == "github" {
+		httpx.WriteError(w, http.StatusNotFound, "Not found")
+		return
+	}
+	secPath, srcID, _, err := api.ParseArticleFilter(secParam, srcParam, "")
+	if err != nil || secPath == "" {
+		httpx.WriteError(w, http.StatusNotFound, "Not found")
+		return
+	}
+	if rawCursor == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "Missing cursor")
+		return
+	}
+	cursor, err := api.ParseHomeCursor(rawCursor)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "Invalid cursor")
+		return
+	}
+	page, err := s.apiSvc.QueryArticles(r.Context(), cursor, secPath, srcID, nil)
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "Unavailable")
+		return
+	}
+	secMeta, _ := signals.FindSection(strings.TrimPrefix(secPath, "/"))
+	var srcMeta any
+	if srcID != "" {
+		if m, ok := signals.FindSource(srcID); ok {
+			srcMeta = m
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"section": secMeta,
+		"source":  srcMeta,
+		"page":    page,
+	})
 }

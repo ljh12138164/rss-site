@@ -77,9 +77,7 @@
       "isArticle": false,
       "cronSchedule": "30 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-github",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/github/trending/weekly/any/zh"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/github/trending/weekly/any/zh"]
     },
     {
       "id": "hacker-news",
@@ -93,9 +91,7 @@
       "isArticle": true,
       "cronSchedule": "35 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-hacker-news",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/hackernews"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/hackernews"]
     },
     {
       "id": "juejin",
@@ -109,9 +105,7 @@
       "isArticle": true,
       "cronSchedule": "40 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-juejin",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/juejin/trending/all/weekly"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/juejin/trending/all/weekly"]
     },
     {
       "id": "ithome",
@@ -125,9 +119,7 @@
       "isArticle": true,
       "cronSchedule": "50 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-ithome",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/ithome/ranking/24h"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/ithome/ranking/24h"]
     },
     {
       "id": "36kr",
@@ -141,9 +133,7 @@
       "isArticle": true,
       "cronSchedule": "55 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-36kr",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/36kr/hot-list/24"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/36kr/hot-list/24"]
     },
     {
       "id": "github-blog",
@@ -157,9 +147,7 @@
       "isArticle": true,
       "cronSchedule": "30 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-github-blog",
-      "resolvedDefaultFeeds": [
-        "https://github.blog/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://github.blog/feed/"]
     },
     {
       "id": "cloudflare-blog",
@@ -173,9 +161,7 @@
       "isArticle": true,
       "cronSchedule": "30 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-cloudflare-blog",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/cloudflare/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/cloudflare/blog"]
     },
     {
       "id": "geekpark",
@@ -189,9 +175,7 @@
       "isArticle": true,
       "cronSchedule": "35 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-geekpark",
-      "resolvedDefaultFeeds": [
-        "http://www.geekpark.net/rss"
-      ]
+      "resolvedDefaultFeeds": ["http://www.geekpark.net/rss"]
     },
     {
       "id": "nvidia",
@@ -233,9 +217,7 @@
       "isArticle": true,
       "cronSchedule": "50 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-amd",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/amd/newsroom/all/zh-CN?limit=20"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/amd/newsroom/all/zh-CN?limit=20"]
     },
     {
       "id": "the-decoder",
@@ -289,9 +271,7 @@
       "isArticle": true,
       "cronSchedule": "12 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-wheres-your-ed-at",
-      "resolvedDefaultFeeds": [
-        "https://www.wheresyoured.at/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.wheresyoured.at/rss/"]
     },
     {
       "id": "chinatalk",
@@ -305,9 +285,7 @@
       "isArticle": true,
       "cronSchedule": "13 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-chinatalk",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/substack/subscribe/chinatalk"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/substack/subscribe/chinatalk"]
     },
     {
       "id": "trail-of-bits",
@@ -321,9 +299,7 @@
       "isArticle": true,
       "cronSchedule": "14 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-trail-of-bits",
-      "resolvedDefaultFeeds": [
-        "https://blog.trailofbits.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.trailofbits.com/feed/"]
     },
     {
       "id": "big-technology",
@@ -337,9 +313,7 @@
       "isArticle": true,
       "cronSchedule": "16 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-big-technology",
-      "resolvedDefaultFeeds": [
-        "https://www.bigtechnology.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.bigtechnology.com/feed"]
     },
     {
       "id": "pragmatic-engineer",
@@ -353,9 +327,7 @@
       "isArticle": true,
       "cronSchedule": "17 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-pragmatic-engineer",
-      "resolvedDefaultFeeds": [
-        "https://blog.pragmaticengineer.com/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.pragmaticengineer.com/rss/"]
     },
     {
       "id": "newcomer",
@@ -369,9 +341,7 @@
       "isArticle": true,
       "cronSchedule": "18 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-newcomer",
-      "resolvedDefaultFeeds": [
-        "https://www.newcomer.co/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.newcomer.co/feed"]
     },
     {
       "id": "vercel",
@@ -385,9 +355,7 @@
       "isArticle": true,
       "cronSchedule": "19 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-vercel",
-      "resolvedDefaultFeeds": [
-        "https://vercel.com/atom"
-      ]
+      "resolvedDefaultFeeds": ["https://vercel.com/atom"]
     },
     {
       "id": "voidzero",
@@ -401,9 +369,7 @@
       "isArticle": true,
       "cronSchedule": "21 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-voidzero",
-      "resolvedDefaultFeeds": [
-        "https://voidzero.dev/feed.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://voidzero.dev/feed.xml"]
     },
     {
       "id": "chips-and-cheese",
@@ -417,9 +383,7 @@
       "isArticle": true,
       "cronSchedule": "22 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-chips-and-cheese",
-      "resolvedDefaultFeeds": [
-        "https://chipsandcheese.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://chipsandcheese.com/feed/"]
     },
     {
       "id": "linear",
@@ -433,9 +397,7 @@
       "isArticle": true,
       "cronSchedule": "23 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-linear",
-      "resolvedDefaultFeeds": [
-        "https://linear.app/rss/now.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://linear.app/rss/now.xml"]
     },
     {
       "id": "ars-technica",
@@ -473,9 +435,7 @@
       "isArticle": true,
       "cronSchedule": "26 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-404-media",
-      "resolvedDefaultFeeds": [
-        "https://404media.co/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://404media.co/rss/"]
     },
     {
       "id": "bun",
@@ -489,9 +449,7 @@
       "isArticle": true,
       "cronSchedule": "27 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-bun",
-      "resolvedDefaultFeeds": [
-        "https://bun.com/rss.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://bun.com/rss.xml"]
     },
     {
       "id": "rust-blog",
@@ -505,9 +463,7 @@
       "isArticle": true,
       "cronSchedule": "28 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-rust-blog",
-      "resolvedDefaultFeeds": [
-        "https://blog.rust-lang.org/feed.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.rust-lang.org/feed.xml"]
     },
     {
       "id": "go-blog",
@@ -521,9 +477,7 @@
       "isArticle": true,
       "cronSchedule": "29 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-go-blog",
-      "resolvedDefaultFeeds": [
-        "https://go.dev/blog/feed.atom"
-      ]
+      "resolvedDefaultFeeds": ["https://go.dev/blog/feed.atom"]
     },
     {
       "id": "svelte-blog",
@@ -537,9 +491,7 @@
       "isArticle": true,
       "cronSchedule": "31 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-svelte-blog",
-      "resolvedDefaultFeeds": [
-        "https://svelte.dev/blog/rss.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://svelte.dev/blog/rss.xml"]
     },
     {
       "id": "typescript-blog",
@@ -553,9 +505,7 @@
       "isArticle": true,
       "cronSchedule": "32 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-typescript-blog",
-      "resolvedDefaultFeeds": [
-        "https://devblogs.microsoft.com/typescript/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://devblogs.microsoft.com/typescript/feed/"]
     },
     {
       "id": "swift-blog",
@@ -569,9 +519,7 @@
       "isArticle": true,
       "cronSchedule": "33 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-swift-blog",
-      "resolvedDefaultFeeds": [
-        "https://www.swift.org/atom.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://www.swift.org/atom.xml"]
     },
     {
       "id": "kotlin-blog",
@@ -585,9 +533,7 @@
       "isArticle": true,
       "cronSchedule": "34 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-kotlin-blog",
-      "resolvedDefaultFeeds": [
-        "https://blog.jetbrains.com/kotlin/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.jetbrains.com/kotlin/feed/"]
     },
     {
       "id": "netflix-tech",
@@ -601,9 +547,7 @@
       "isArticle": true,
       "cronSchedule": "37 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-netflix-tech",
-      "resolvedDefaultFeeds": [
-        "https://netflixtechblog.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://netflixtechblog.com/feed"]
     },
     {
       "id": "meta-engineering",
@@ -617,9 +561,7 @@
       "isArticle": true,
       "cronSchedule": "38 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-meta-engineering",
-      "resolvedDefaultFeeds": [
-        "https://engineering.fb.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://engineering.fb.com/feed/"]
     },
     {
       "id": "smashing-magazine",
@@ -633,9 +575,7 @@
       "isArticle": true,
       "cronSchedule": "41 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-smashing-magazine",
-      "resolvedDefaultFeeds": [
-        "https://www.smashingmagazine.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.smashingmagazine.com/feed/"]
     },
     {
       "id": "js-weekly",
@@ -649,9 +589,7 @@
       "isArticle": true,
       "cronSchedule": "42 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-js-weekly",
-      "resolvedDefaultFeeds": [
-        "https://javascriptweekly.com/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://javascriptweekly.com/rss/"]
     },
     {
       "id": "golang-weekly",
@@ -665,9 +603,7 @@
       "isArticle": true,
       "cronSchedule": "43 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-golang-weekly",
-      "resolvedDefaultFeeds": [
-        "https://golangweekly.com/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://golangweekly.com/rss/"]
     },
     {
       "id": "this-week-in-rust",
@@ -681,9 +617,7 @@
       "isArticle": true,
       "cronSchedule": "44 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-this-week-in-rust",
-      "resolvedDefaultFeeds": [
-        "https://this-week-in-rust.org/atom.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://this-week-in-rust.org/atom.xml"]
     },
     {
       "id": "krebs-security",
@@ -697,9 +631,7 @@
       "isArticle": true,
       "cronSchedule": "45 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-krebs-security",
-      "resolvedDefaultFeeds": [
-        "https://krebsonsecurity.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://krebsonsecurity.com/feed/"]
     },
     {
       "id": "mit-tech-review",
@@ -713,9 +645,7 @@
       "isArticle": true,
       "cronSchedule": "46 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-mit-tech-review",
-      "resolvedDefaultFeeds": [
-        "https://www.technologyreview.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.technologyreview.com/feed/"]
     },
     {
       "id": "ruanyifeng",
@@ -729,9 +659,7 @@
       "isArticle": true,
       "cronSchedule": "47 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-ruanyifeng",
-      "resolvedDefaultFeeds": [
-        "https://www.ruanyifeng.com/blog/atom.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://www.ruanyifeng.com/blog/atom.xml"]
     },
     {
       "id": "chrome",
@@ -745,9 +673,7 @@
       "isArticle": true,
       "cronSchedule": "48 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-chrome",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/chrome/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/chrome/blog"]
     },
     {
       "id": "supabase",
@@ -761,9 +687,7 @@
       "isArticle": true,
       "cronSchedule": "49 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-supabase",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/supabase/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/supabase/blog"]
     },
     {
       "id": "skills-all-time",
@@ -778,9 +702,7 @@
       "isArticle": false,
       "cronSchedule": "40 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-skills-all-time",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/skills-sh/details/all-time?format=json"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/skills-sh/details/all-time?format=json"]
     },
     {
       "id": "skills-trending",
@@ -795,9 +717,7 @@
       "isArticle": false,
       "cronSchedule": "50 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-skills-trending",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/skills-sh/details/trending?format=json"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/skills-sh/details/trending?format=json"]
     },
     {
       "id": "xinhua",
@@ -811,9 +731,7 @@
       "isArticle": true,
       "cronSchedule": "0 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-xinhua",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/news/xhsxw?limit=30"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/news/xhsxw?limit=30"]
     },
     {
       "id": "cctv",
@@ -827,9 +745,7 @@
       "isArticle": true,
       "cronSchedule": "5 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-cctv",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/cctv/china"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/cctv/china"]
     },
     {
       "id": "chinanews",
@@ -843,9 +759,7 @@
       "isArticle": true,
       "cronSchedule": "10 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-chinanews",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/chinanews?limit=30"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/chinanews?limit=30"]
     },
     {
       "id": "thepaper",
@@ -859,9 +773,7 @@
       "isArticle": true,
       "cronSchedule": "15 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-thepaper",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/thepaper/sidebar/hotNews"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/thepaper/sidebar/hotNews"]
     },
     {
       "id": "jiemian",
@@ -875,9 +787,7 @@
       "isArticle": true,
       "cronSchedule": "20 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-jiemian",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/jiemian/lists/71"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/jiemian/lists/71"]
     },
     {
       "id": "baidu",
@@ -891,9 +801,7 @@
       "isArticle": true,
       "cronSchedule": "25 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-baidu",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/baidu/top/realtime"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/baidu/top/realtime"]
     },
     {
       "id": "propublica",
@@ -907,9 +815,7 @@
       "isArticle": true,
       "cronSchedule": "1 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-propublica",
-      "resolvedDefaultFeeds": [
-        "https://www.propublica.org/feeds/propublica/main"
-      ]
+      "resolvedDefaultFeeds": ["https://www.propublica.org/feeds/propublica/main"]
     },
     {
       "id": "grist",
@@ -923,9 +829,7 @@
       "isArticle": true,
       "cronSchedule": "2 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-grist",
-      "resolvedDefaultFeeds": [
-        "https://grist.org/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://grist.org/feed/"]
     },
     {
       "id": "restofworld",
@@ -939,9 +843,7 @@
       "isArticle": true,
       "cronSchedule": "24 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-restofworld",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/restofworld/latest"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/restofworld/latest"]
     },
     {
       "id": "semafor",
@@ -955,9 +857,7 @@
       "isArticle": true,
       "cronSchedule": "26 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-semafor",
-      "resolvedDefaultFeeds": [
-        "https://feeds.ljhboard.cn/semafor"
-      ]
+      "resolvedDefaultFeeds": ["https://feeds.ljhboard.cn/semafor"]
     },
     {
       "id": "openai",
@@ -995,9 +895,7 @@
       "isArticle": true,
       "cronSchedule": "45 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-chatgpt",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/openai/chatgpt/release-notes"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/openai/chatgpt/release-notes"]
     },
     {
       "id": "anthropic",
@@ -1011,9 +909,7 @@
       "isArticle": true,
       "cronSchedule": "5 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-anthropic",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/anthropic/news?limit=20"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/anthropic/news?limit=20"]
     },
     {
       "id": "deepseek",
@@ -1027,9 +923,7 @@
       "isArticle": true,
       "cronSchedule": "10 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-deepseek",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/deepseek/news"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/deepseek/news"]
     },
     {
       "id": "glm",
@@ -1045,9 +939,7 @@
       "isArticle": true,
       "cronSchedule": "15 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-glm",
-      "resolvedDefaultFeeds": [
-        "https://docs.bigmodel.cn/cn/update/new-releases/rss.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://docs.bigmodel.cn/cn/update/new-releases/rss.xml"]
     },
     {
       "id": "google-ai",
@@ -1061,9 +953,7 @@
       "isArticle": true,
       "cronSchedule": "20 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-google-ai",
-      "resolvedDefaultFeeds": [
-        "https://feeds.ljhboard.cn/google-ai"
-      ]
+      "resolvedDefaultFeeds": ["https://feeds.ljhboard.cn/google-ai"]
     },
     {
       "id": "antigravity",
@@ -1077,9 +967,7 @@
       "isArticle": true,
       "cronSchedule": "35 4,10,16,22 * * *",
       "cronJobName": "signal-ingest-antigravity",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/google/antigravity/blog/zh-CN"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/google/antigravity/blog/zh-CN"]
     },
     {
       "id": "qwen",
@@ -1093,9 +981,7 @@
       "isArticle": true,
       "cronSchedule": "25 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-qwen",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/qwen/blog/zh-CN"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/qwen/blog/zh-CN"]
     },
     {
       "id": "groq",
@@ -1109,9 +995,7 @@
       "isArticle": true,
       "cronSchedule": "51 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-groq",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/groq/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/groq/blog"]
     },
     {
       "id": "cohere",
@@ -1125,9 +1009,7 @@
       "isArticle": true,
       "cronSchedule": "20 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-cohere",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/cohere/blog?limit=20"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/cohere/blog?limit=20"]
     },
     {
       "id": "minimax",
@@ -1165,9 +1047,7 @@
       "isArticle": true,
       "cronSchedule": "40 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-kimi",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/kimi/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/kimi/blog"]
     },
     {
       "id": "vllm",
@@ -1181,9 +1061,7 @@
       "isArticle": true,
       "cronSchedule": "45 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-vllm",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/vllm/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/vllm/blog"]
     },
     {
       "id": "modal",
@@ -1197,9 +1075,7 @@
       "isArticle": true,
       "cronSchedule": "50 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-modal",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/modal/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/modal/blog"]
     },
     {
       "id": "elevenlabs",
@@ -1213,9 +1089,7 @@
       "isArticle": true,
       "cronSchedule": "55 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-elevenlabs",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/elevenlabs/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/elevenlabs/blog"]
     },
     {
       "id": "sierra",
@@ -1229,9 +1103,7 @@
       "isArticle": true,
       "cronSchedule": "0 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-sierra",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/sierra/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/sierra/blog"]
     },
     {
       "id": "apple-ml",
@@ -1245,9 +1117,7 @@
       "isArticle": true,
       "cronSchedule": "5 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-apple-ml",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/apple/ml-research"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/apple/ml-research"]
     },
     {
       "id": "together",
@@ -1261,9 +1131,7 @@
       "isArticle": true,
       "cronSchedule": "10 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-together",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/together/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/together/blog"]
     },
     {
       "id": "huggingface",
@@ -1277,9 +1145,7 @@
       "isArticle": true,
       "cronSchedule": "12 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-huggingface",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/huggingface/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/huggingface/blog"]
     },
     {
       "id": "lmsys",
@@ -1293,9 +1159,7 @@
       "isArticle": true,
       "cronSchedule": "13 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-lmsys",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/lmsys/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/lmsys/blog"]
     },
     {
       "id": "allenai",
@@ -1309,9 +1173,7 @@
       "isArticle": true,
       "cronSchedule": "14 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-allenai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/allenai/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/allenai/blog"]
     },
     {
       "id": "hunyuan",
@@ -1325,9 +1187,7 @@
       "isArticle": true,
       "cronSchedule": "16 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-hunyuan",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/tencent/hunyuan/research"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/tencent/hunyuan/research"]
     },
     {
       "id": "liquidai",
@@ -1341,9 +1201,7 @@
       "isArticle": true,
       "cronSchedule": "17 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-liquidai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/liquidai/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/liquidai/blog"]
     },
     {
       "id": "meta-ai",
@@ -1357,9 +1215,7 @@
       "isArticle": true,
       "cronSchedule": "18 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-meta-ai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/meta/ai/blog"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/meta/ai/blog"]
     },
     {
       "id": "lilian-weng",
@@ -1373,9 +1229,7 @@
       "isArticle": true,
       "cronSchedule": "45 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-lilian-weng",
-      "resolvedDefaultFeeds": [
-        "https://lilianweng.github.io/index.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://lilianweng.github.io/index.xml"]
     },
     {
       "id": "simon-willison",
@@ -1389,9 +1243,7 @@
       "isArticle": true,
       "cronSchedule": "55 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-simon-willison",
-      "resolvedDefaultFeeds": [
-        "https://feeds.ljhboard.cn/simon-willison"
-      ]
+      "resolvedDefaultFeeds": ["https://feeds.ljhboard.cn/simon-willison"]
     },
     {
       "id": "metr",
@@ -1405,9 +1257,7 @@
       "isArticle": true,
       "cronSchedule": "1 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-metr",
-      "resolvedDefaultFeeds": [
-        "https://metr.org/feed.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://metr.org/feed.xml"]
     },
     {
       "id": "bair",
@@ -1421,9 +1271,7 @@
       "isArticle": true,
       "cronSchedule": "2 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-bair",
-      "resolvedDefaultFeeds": [
-        "https://bair.berkeley.edu/blog/feed.xml"
-      ]
+      "resolvedDefaultFeeds": ["https://bair.berkeley.edu/blog/feed.xml"]
     },
     {
       "id": "ahead-of-ai",
@@ -1437,9 +1285,7 @@
       "isArticle": true,
       "cronSchedule": "3 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-ahead-of-ai",
-      "resolvedDefaultFeeds": [
-        "https://magazine.sebastianraschka.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://magazine.sebastianraschka.com/feed"]
     },
     {
       "id": "aws-ml",
@@ -1453,9 +1299,7 @@
       "isArticle": true,
       "cronSchedule": "4 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-aws-ml",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/amazon/blogs/machine-learning"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/amazon/blogs/machine-learning"]
     },
     {
       "id": "redwood-research",
@@ -1469,9 +1313,7 @@
       "isArticle": true,
       "cronSchedule": "6 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-redwood-research",
-      "resolvedDefaultFeeds": [
-        "https://blog.redwoodresearch.org/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.redwoodresearch.org/feed"]
     },
     {
       "id": "interconnects",
@@ -1485,9 +1327,7 @@
       "isArticle": true,
       "cronSchedule": "7 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-interconnects",
-      "resolvedDefaultFeeds": [
-        "https://www.interconnects.ai/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.interconnects.ai/feed"]
     },
     {
       "id": "import-ai",
@@ -1501,9 +1341,7 @@
       "isArticle": true,
       "cronSchedule": "8 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-import-ai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/substack/subscribe/importai"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/substack/subscribe/importai"]
     },
     {
       "id": "latent-space",
@@ -1517,9 +1355,7 @@
       "isArticle": true,
       "cronSchedule": "9 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-latent-space",
-      "resolvedDefaultFeeds": [
-        "https://www.latent.space/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.latent.space/feed"]
     },
     {
       "id": "dwarkesh",
@@ -1533,9 +1369,7 @@
       "isArticle": true,
       "cronSchedule": "11 0,6,12,18 * * *",
       "cronJobName": "signal-ingest-dwarkesh",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/substack/subscribe/dwarkesh"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/substack/subscribe/dwarkesh"]
     },
     {
       "id": "bilibili",
@@ -1549,9 +1383,7 @@
       "isArticle": true,
       "cronSchedule": "30 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-bilibili",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/bilibili/popular/all"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/bilibili/popular/all"]
     },
     {
       "id": "zhihu",
@@ -1565,9 +1397,7 @@
       "isArticle": true,
       "cronSchedule": "35 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-zhihu",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/zhihu/hot"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/zhihu/hot"]
     },
     {
       "id": "coolapk",
@@ -1581,9 +1411,7 @@
       "isArticle": true,
       "cronSchedule": "40 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-coolapk",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/coolapk/hot"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/coolapk/hot"]
     },
     {
       "id": "hupu",
@@ -1597,9 +1425,7 @@
       "isArticle": true,
       "cronSchedule": "45 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-hupu",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/hupu/all/topic-daily"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/hupu/all/topic-daily"]
     },
     {
       "id": "sspai",
@@ -1613,9 +1439,7 @@
       "isArticle": true,
       "cronSchedule": "50 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-sspai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/sspai/matrix"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/sspai/matrix"]
     },
     {
       "id": "toutiao",
@@ -1629,9 +1453,7 @@
       "isArticle": true,
       "cronSchedule": "55 1,7,13,19 * * *",
       "cronJobName": "signal-ingest-toutiao",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/toutiao/channel/news_hot"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/toutiao/channel/news_hot"]
     },
     {
       "id": "ifanr",
@@ -1645,9 +1467,7 @@
       "isArticle": true,
       "cronSchedule": "3 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-ifanr",
-      "resolvedDefaultFeeds": [
-        "https://www.ifanr.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.ifanr.com/feed"]
     },
     {
       "id": "appinn",
@@ -1661,9 +1481,7 @@
       "isArticle": true,
       "cronSchedule": "4 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-appinn",
-      "resolvedDefaultFeeds": [
-        "https://www.appinn.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.appinn.com/feed/"]
     },
     {
       "id": "solidot",
@@ -1677,9 +1495,7 @@
       "isArticle": true,
       "cronSchedule": "5 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-solidot",
-      "resolvedDefaultFeeds": [
-        "https://www.solidot.org/index.rss"
-      ]
+      "resolvedDefaultFeeds": ["https://www.solidot.org/index.rss"]
     },
     {
       "id": "lifehacker",
@@ -1693,9 +1509,7 @@
       "isArticle": true,
       "cronSchedule": "6 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-lifehacker",
-      "resolvedDefaultFeeds": [
-        "https://lifehacker.com/feed/rss"
-      ]
+      "resolvedDefaultFeeds": ["https://lifehacker.com/feed/rss"]
     },
     {
       "id": "torrentfreak",
@@ -1709,9 +1523,7 @@
       "isArticle": true,
       "cronSchedule": "7 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-torrentfreak",
-      "resolvedDefaultFeeds": [
-        "https://torrentfreak.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://torrentfreak.com/feed/"]
     },
     {
       "id": "daring-fireball",
@@ -1725,9 +1537,7 @@
       "isArticle": true,
       "cronSchedule": "8 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-daring-fireball",
-      "resolvedDefaultFeeds": [
-        "https://daringfireball.net/feeds/main"
-      ]
+      "resolvedDefaultFeeds": ["https://daringfireball.net/feeds/main"]
     },
     {
       "id": "wallstreetcn",
@@ -1741,9 +1551,7 @@
       "isArticle": true,
       "cronSchedule": "30 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-wallstreetcn",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/wallstreetcn/hot/day"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/wallstreetcn/hot/day"]
     },
     {
       "id": "cls",
@@ -1757,9 +1565,7 @@
       "isArticle": true,
       "cronSchedule": "35 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-cls",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/cls/hot?limit=20"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/cls/hot?limit=20"]
     },
     {
       "id": "jin10",
@@ -1773,9 +1579,7 @@
       "isArticle": true,
       "cronSchedule": "40 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-jin10",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/jin10/topic/343"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/jin10/topic/343"]
     },
     {
       "id": "yicai",
@@ -1789,9 +1593,7 @@
       "isArticle": true,
       "cronSchedule": "50 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-yicai",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/yicai/headline"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/yicai/headline"]
     },
     {
       "id": "stcn",
@@ -1805,9 +1607,7 @@
       "isArticle": true,
       "cronSchedule": "55 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-stcn",
-      "resolvedDefaultFeeds": [
-        "https://www.stcn.com/article/list/yw.html"
-      ]
+      "resolvedDefaultFeeds": ["https://www.stcn.com/article/list/yw.html"]
     },
     {
       "id": "fortune",
@@ -1821,9 +1621,7 @@
       "isArticle": true,
       "cronSchedule": "9 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-fortune",
-      "resolvedDefaultFeeds": [
-        "https://fortune.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://fortune.com/feed/"]
     },
     {
       "id": "dl-news",
@@ -1837,9 +1635,7 @@
       "isArticle": true,
       "cronSchedule": "10 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-dl-news",
-      "resolvedDefaultFeeds": [
-        "https://www.dlnews.com/arc/outboundfeeds/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.dlnews.com/arc/outboundfeeds/rss/"]
     },
     {
       "id": "marginal-revolution",
@@ -1853,9 +1649,7 @@
       "isArticle": true,
       "cronSchedule": "11 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-marginal-revolution",
-      "resolvedDefaultFeeds": [
-        "https://marginalrevolution.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://marginalrevolution.com/feed"]
     },
     {
       "id": "ritholtz",
@@ -1869,9 +1663,7 @@
       "isArticle": true,
       "cronSchedule": "12 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-ritholtz",
-      "resolvedDefaultFeeds": [
-        "https://ritholtz.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://ritholtz.com/feed/"]
     },
     {
       "id": "abnormal-returns",
@@ -1885,9 +1677,7 @@
       "isArticle": true,
       "cronSchedule": "13 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-abnormal-returns",
-      "resolvedDefaultFeeds": [
-        "https://abnormalreturns.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://abnormalreturns.com/feed/"]
     },
     {
       "id": "of-dollars-and-data",
@@ -1901,9 +1691,7 @@
       "isArticle": true,
       "cronSchedule": "14 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-of-dollars-and-data",
-      "resolvedDefaultFeeds": [
-        "https://ofdollarsanddata.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://ofdollarsanddata.com/feed/"]
     },
     {
       "id": "unchained",
@@ -1917,9 +1705,7 @@
       "isArticle": true,
       "cronSchedule": "16 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-unchained",
-      "resolvedDefaultFeeds": [
-        "https://unchainedcrypto.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://unchainedcrypto.com/feed/"]
     },
     {
       "id": "sherwood",
@@ -1957,9 +1743,7 @@
       "isArticle": true,
       "cronSchedule": "0 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-3dmgame",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/3dmgame/news/game"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/3dmgame/news/game"]
     },
     {
       "id": "gcores",
@@ -1973,9 +1757,7 @@
       "isArticle": true,
       "cronSchedule": "5 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-gcores",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/gcores/news?limit=20"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/gcores/news?limit=20"]
     },
     {
       "id": "gamersky",
@@ -1989,9 +1771,7 @@
       "isArticle": true,
       "cronSchedule": "10 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-gamersky",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/gamersky/news"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/gamersky/news"]
     },
     {
       "id": "ali213",
@@ -2005,9 +1785,7 @@
       "isArticle": true,
       "cronSchedule": "15 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-ali213",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/ali213/news/new"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/ali213/news/new"]
     },
     {
       "id": "indienova",
@@ -2021,9 +1799,7 @@
       "isArticle": true,
       "cronSchedule": "20 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-indienova",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/indienova/article"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/indienova/article"]
     },
     {
       "id": "chuapp",
@@ -2037,9 +1813,7 @@
       "isArticle": true,
       "cronSchedule": "25 3,9,15,21 * * *",
       "cronJobName": "signal-ingest-chuapp",
-      "resolvedDefaultFeeds": [
-        "http://www.chuapp.com/feed"
-      ]
+      "resolvedDefaultFeeds": ["http://www.chuapp.com/feed"]
     },
     {
       "id": "80lv",
@@ -2053,9 +1827,7 @@
       "isArticle": true,
       "cronSchedule": "35 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-80lv",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/80lv/articles?limit=30"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/80lv/articles?limit=30"]
     },
     {
       "id": "ign",
@@ -2069,9 +1841,7 @@
       "isArticle": true,
       "cronSchedule": "28 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-ign",
-      "resolvedDefaultFeeds": [
-        "https://ign.com/rss/articles/feed?tags=games"
-      ]
+      "resolvedDefaultFeeds": ["https://ign.com/rss/articles/feed?tags=games"]
     },
     {
       "id": "pc-gamer",
@@ -2085,9 +1855,7 @@
       "isArticle": true,
       "cronSchedule": "29 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-pc-gamer",
-      "resolvedDefaultFeeds": [
-        "https://www.pcgamer.com/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.pcgamer.com/rss/"]
     },
     {
       "id": "playstation-blog",
@@ -2101,9 +1869,7 @@
       "isArticle": true,
       "cronSchedule": "31 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-playstation-blog",
-      "resolvedDefaultFeeds": [
-        "https://blog.zh-hant.playstation.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://blog.zh-hant.playstation.com/feed/"]
     },
     {
       "id": "xbox-wire",
@@ -2117,9 +1883,7 @@
       "isArticle": true,
       "cronSchedule": "32 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-xbox-wire",
-      "resolvedDefaultFeeds": [
-        "https://news.xbox.com/en-us/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://news.xbox.com/en-us/feed/"]
     },
     {
       "id": "gamelook",
@@ -2133,9 +1897,7 @@
       "isArticle": true,
       "cronSchedule": "33 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-gamelook",
-      "resolvedDefaultFeeds": [
-        "http://www.gamelook.com.cn/feed/"
-      ]
+      "resolvedDefaultFeeds": ["http://www.gamelook.com.cn/feed/"]
     },
     {
       "id": "yystv",
@@ -2149,9 +1911,7 @@
       "isArticle": true,
       "cronSchedule": "34 2,8,14,20 * * *",
       "cronJobName": "signal-ingest-yystv",
-      "resolvedDefaultFeeds": [
-        "https://www.yystv.cn/rss/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://www.yystv.cn/rss/feed"]
     },
     {
       "id": "aftermath",
@@ -2165,9 +1925,7 @@
       "isArticle": true,
       "cronSchedule": "17 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-aftermath",
-      "resolvedDefaultFeeds": [
-        "https://aftermath.site/feed"
-      ]
+      "resolvedDefaultFeeds": ["https://aftermath.site/feed"]
     },
     {
       "id": "ars-gaming",
@@ -2181,9 +1939,7 @@
       "isArticle": true,
       "cronSchedule": "18 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-ars-gaming",
-      "resolvedDefaultFeeds": [
-        "https://arstechnica.com/gaming/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://arstechnica.com/gaming/feed/"]
     },
     {
       "id": "rpgfan",
@@ -2197,9 +1953,7 @@
       "isArticle": true,
       "cronSchedule": "19 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-rpgfan",
-      "resolvedDefaultFeeds": [
-        "https://www.rpgfan.com/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.rpgfan.com/feed/"]
     },
     {
       "id": "playstation-lifestyle",
@@ -2213,9 +1967,7 @@
       "isArticle": true,
       "cronSchedule": "21 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-playstation-lifestyle",
-      "resolvedDefaultFeeds": [
-        "https://www.playstationlifestyle.net/feed/"
-      ]
+      "resolvedDefaultFeeds": ["https://www.playstationlifestyle.net/feed/"]
     },
     {
       "id": "overkill",
@@ -2229,9 +1981,7 @@
       "isArticle": true,
       "cronSchedule": "22 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-overkill",
-      "resolvedDefaultFeeds": [
-        "https://overkill.wtf/rss/"
-      ]
+      "resolvedDefaultFeeds": ["https://overkill.wtf/rss/"]
     },
     {
       "id": "vgc",
@@ -2245,9 +1995,7 @@
       "isArticle": true,
       "cronSchedule": "27 5,11,17,23 * * *",
       "cronJobName": "signal-ingest-vgc",
-      "resolvedDefaultFeeds": [
-        "https://rss.ljhboard.cn/videogameschronicle/latest"
-      ]
+      "resolvedDefaultFeeds": ["https://rss.ljhboard.cn/videogameschronicle/latest"]
     }
   ]
 }

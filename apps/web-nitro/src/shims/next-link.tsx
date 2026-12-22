@@ -1,5 +1,4 @@
 import type { AnchorHTMLAttributes, ReactNode } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
 
 type Href = string | { pathname?: string; query?: Record<string, string | number | undefined> }
 
@@ -29,16 +28,33 @@ export default function Link({
   prefetch: _p,
   replace,
   scroll: _s,
-  onNavigate: _n,
+  onNavigate,
+  onClick,
   ...props
 }: LinkProps) {
   const target = formatHref(href)
-  if (
-    /^(?:https?:|mailto:|tel:|\/\/)/.test(target) ||
-    target.startsWith('/feeds/') ||
-    target.startsWith('/md/')
-  ) {
-    return <a href={target} {...props} />
-  }
-  return <RouterLink to={target} replace={replace} {...props} />
+  return (
+    <a
+      href={target}
+      {...props}
+      onClick={(event) => {
+        onClick?.(event)
+        if (event.defaultPrevented) return
+        if (
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !props.target
+        ) {
+          onNavigate?.({ preventDefault: () => event.preventDefault() })
+          if (replace && !event.defaultPrevented && typeof window !== 'undefined') {
+            event.preventDefault()
+            window.location.replace(target)
+          }
+        }
+      }}
+    />
+  )
 }
