@@ -24,7 +24,7 @@ FROM oven/bun:1-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 \
     SITE_URL=https://news.ljhboard.cn \
-    API_INTERNAL_URL=http://web:3000 \
+    API_INTERNAL_URL=http://rss-site-api:3000 \
     MT_CONFIG_DIR=/app/data/mtran/config \
     MT_MODEL_DIR=/app/data/mtran/models
 RUN mkdir -p /app/data/mtran/config /app/data/mtran/models && chown -R bun:bun /app
