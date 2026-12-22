@@ -27,7 +27,10 @@ coverage
 
 # Build Outputs
 .next/
+.output/
+.nitro/
 apps/web/public/sw.js
+apps/web-nitro/public/sw.js
 out/
 !apps/web/app/out/
 !apps/web/app/out/**

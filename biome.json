@@ -9,8 +9,11 @@
     "includes": [
       "**",
       "!!**/.next",
+      "!!**/.output",
+      "!!**/.nitro",
       "!!**/next-env.d.ts",
-      "!!apps/web/public/diagrams/content-flow.html"
+      "!!apps/web/public/diagrams/content-flow.html",
+      "!!apps/web-nitro/public/diagrams/content-flow.html"
     ]
   },
   "formatter": {

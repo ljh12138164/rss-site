@@ -38,6 +38,17 @@ jobs:
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        if: github.event_name != 'workflow_dispatch' || !inputs.build_only
+        with:
+          go-version: '1.27'
+          cache-dependency-path: apps/api-go/go.sum
+      - name: Vet and test Go API
+        if: github.event_name != 'workflow_dispatch' || !inputs.build_only
+        working-directory: apps/api-go
+        run: |
+          go vet ./...
+          go test -race ./...
       - uses: pnpm/action-setup@v4
         if: github.event_name != 'workflow_dispatch' || !inputs.build_only
         with:
@@ -67,26 +78,29 @@ jobs:
           sh -n deploy/server/rss-site-deploy-gate
           bash -n deploy/server/bootstrap-rss-site
           shellcheck deploy/server/deploy-rss-site deploy/server/rss-site-deploy-gate deploy/server/bootstrap-rss-site deploy/server/verify-release-runtime deploy/server/sync-business-cron
+      - run: pnpm --filter @rss-site/web-nitro build
+        if: github.event_name != 'workflow_dispatch' || !inputs.build_only
       - name: Build PostgreSQL Cron image
         run: docker build -t rss-site-postgres:18-cron-v1 -f deploy/postgres/Dockerfile .
       - name: Build release image
         run: |
           test -n "$NEXT_PUBLIC_SUPABASE_URL"
           test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-          docker build --tag "rss-site-web:sha-${GITHUB_SHA}" \
+          docker build --tag "rss-site-web:sha-${GITHUB_SHA}" -f Dockerfile.api .
+          docker build --tag "rss-site-ssr:sha-${GITHUB_SHA}" -f Dockerfile \
             --build-arg NEXT_PUBLIC_SUPABASE_URL \
             --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY .
       - name: Verify runtime with PostgreSQL 18 and the application role
         if: github.event_name != 'workflow_dispatch' || !inputs.build_only
-        run: bash deploy/server/verify-release-runtime "rss-site-web:sha-${GITHUB_SHA}"
+        run: bash deploy/server/verify-release-runtime "rss-site-web:sha-${GITHUB_SHA}" "rss-site-ssr:sha-${GITHUB_SHA}"
       - name: Package migration image
         if: github.event_name == 'workflow_dispatch' && inputs.build_only
-        run: docker save "rss-site-web:sha-${GITHUB_SHA}" | gzip -1 > migration-image.tar.gz
+        run: docker save "rss-site-web:sha-${GITHUB_SHA}" "rss-site-ssr:sha-${GITHUB_SHA}" | gzip -1 > migration-image.tar.gz
       - name: Package verified manual release
         if: github.event_name == 'workflow_dispatch' && !inputs.build_only
         run: |
           docker pull darthsim/imgproxy:v4.0.25
-          docker save "rss-site-web:sha-${GITHUB_SHA}" rss-site-postgres:18-cron-v1 redis:7.4-alpine darthsim/imgproxy:v4.0.25 -o image.tar
+          docker save "rss-site-web:sha-${GITHUB_SHA}" "rss-site-ssr:sha-${GITHUB_SHA}" rss-site-postgres:18-cron-v1 redis:7.4-alpine darthsim/imgproxy:v4.0.25 -o image.tar
           tar -czf release.tar.gz image.tar compose.yaml \
             deploy/server/deploy-rss-site deploy/server/rss-site-deploy-gate deploy/server/rss-site-deploy.sudoers deploy/server/sync-business-cron
       - uses: actions/upload-artifact@v4
@@ -123,16 +137,17 @@ jobs:
         run: |
           test -n "$NEXT_PUBLIC_SUPABASE_URL"
           test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-          docker build --tag "rss-site-web:sha-${GITHUB_SHA}" \
+          docker build --tag "rss-site-web:sha-${GITHUB_SHA}" -f Dockerfile.api .
+          docker build --tag "rss-site-ssr:sha-${GITHUB_SHA}" -f Dockerfile \
             --build-arg NEXT_PUBLIC_SUPABASE_URL \
             --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY .
       - name: Verify release image with PostgreSQL 18
-        run: bash deploy/server/verify-release-runtime "rss-site-web:sha-${GITHUB_SHA}"
+        run: bash deploy/server/verify-release-runtime "rss-site-web:sha-${GITHUB_SHA}" "rss-site-ssr:sha-${GITHUB_SHA}"
       - name: Package release image
         run: |
           docker pull redis:7.4-alpine
           docker pull darthsim/imgproxy:v4.0.25
-          docker save "rss-site-web:sha-${GITHUB_SHA}" rss-site-postgres:18-cron-v1 redis:7.4-alpine darthsim/imgproxy:v4.0.25 -o image.tar
+          docker save "rss-site-web:sha-${GITHUB_SHA}" "rss-site-ssr:sha-${GITHUB_SHA}" rss-site-postgres:18-cron-v1 redis:7.4-alpine darthsim/imgproxy:v4.0.25 -o image.tar
           tar -czf release.tar.gz image.tar compose.yaml \
             deploy/server/deploy-rss-site deploy/server/rss-site-deploy-gate deploy/server/rss-site-deploy.sudoers deploy/server/sync-business-cron
       - name: Install SSH credentials
