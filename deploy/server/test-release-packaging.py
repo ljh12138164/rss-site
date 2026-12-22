@@ -143,6 +143,7 @@ esac
         self.assertEqual(status, 0)
         self.assertEqual(pulled, ['redis:7.4-alpine', 'darthsim/imgproxy:v4.0.25'])
         self.assertEqual(images, ['rss-site-web:sha-' + 'a' * 40,
+                                 'rss-site-ssr:sha-' + 'a' * 40,
                                  'rss-site-postgres:18-cron-v1', 'redis:7.4-alpine',
                                  'darthsim/imgproxy:v4.0.25'])
 
@@ -206,7 +207,7 @@ case "$*" in
   *" psql "*"not verified"*)
     printf '%s\n' "$UNVERIFIED_CSV"
     ;;
-  *" bun server/api/src/setup/cli.mjs "*)
+  *" /app/rss-api -verify-cron-sources "*)
     printf '%s\n' "$CLI_REPORT"
     ;;
   *" psql "*"-v report="*)
@@ -251,7 +252,7 @@ printf '%s' "$ACTIVE_TIMERS"
         self.assertEqual(code, 0)
         self.assertIn('No unverified PostgreSQL Cron jobs to activate', stdout)
         self.assertEqual(stderr, '')
-        self.assertNotIn('cli.mjs', calls)
+        self.assertNotIn('-verify-cron-sources', calls)
 
     def test_sync_activate_isolates_partial_success_and_surfaces_failures(self):
         code, stdout, stderr, calls = self.run_sync_activate(
@@ -261,7 +262,7 @@ printf '%s' "$ACTIVE_TIMERS"
             'rss-site-postgres-backup.timer loaded active waiting\n',
         )
         self.assertEqual(code, 1)
-        self.assertIn('--loopback --json --sources cohere,minimax', calls)
+        self.assertIn('/app/rss-api -verify-cron-sources cohere,minimax', calls)
         self.assertIn('private.activate_verified_business_jobs', calls)
         self.assertIn('Automatically verified and activated 1 PostgreSQL Cron job(s)', stdout)
         self.assertIn('Failed to auto-verify/activate PostgreSQL Cron job(s): cohere (upstream timeout)', stderr)
@@ -274,7 +275,7 @@ printf '%s' "$ACTIVE_TIMERS"
             'rss-site-supabase-keepalive.timer loaded active waiting\n',
         )
         self.assertEqual(code, 0)
-        self.assertIn('--loopback --json --sources minimax', calls)
+        self.assertIn('/app/rss-api -verify-cron-sources minimax', calls)
         self.assertIn('private.activate_verified_business_jobs', calls)
         self.assertIn('Automatically verified and activated 1 PostgreSQL Cron job(s)', stdout)
         self.assertEqual(stderr, '')
@@ -289,7 +290,7 @@ printf '%s' "$ACTIVE_TIMERS"
         self.assertEqual(code, 1)
         self.assertEqual(stdout, '')
         self.assertIn('Unexpected active legacy timer(s)', stderr)
-        self.assertNotIn('cli.mjs', calls)
+        self.assertNotIn('-verify-cron-sources', calls)
 
 
 if __name__ == '__main__':

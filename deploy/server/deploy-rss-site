@@ -134,6 +134,7 @@ sh -n "$TEMP/deploy/server/rss-site-deploy-gate"
 visudo -cf "$TEMP/deploy/server/rss-site-deploy.sudoers"
 docker load -i "$TEMP/image.tar"
 docker image inspect "rss-site-web:$TAG" >/dev/null
+docker image inspect "rss-site-ssr:$TAG" >/dev/null
 docker image inspect rss-site-postgres:18-cron-v1 >/dev/null
 # Keep configuration and privileged entrypoints together for rollback.
 BACKUP=$(mktemp -d "$STACK/backup-${TAG}.XXXXXX")
@@ -172,7 +173,7 @@ rollback() {
   if test -n "$PREVIOUS"; then
     cp "$BACKUP/previous.compose" "$STACK/compose.yaml"
     cp "$BACKUP/previous.env" "$STACK/.env"
-    docker compose --project-directory "$STACK" up -d --pull never postgres web
+    docker compose --project-directory "$STACK" up -d --pull never postgres ssr web
     healthy || { echo 'Rollback health check failed' >&2; exit 5; }
     echo "Rolled back to $PREVIOUS" >&2
   else
@@ -195,7 +196,7 @@ if [[ -n "$PREVIOUS" ]]; then
       "https://news.ljhboard.cn/$path" -o /dev/null || echo "Cache warmup skipped: /$path" >&2
   done
 fi
-docker compose --project-directory "$STACK" up -d --pull never postgres web
+docker compose --project-directory "$STACK" up -d --pull never postgres ssr web
 healthy
 # Failure rolls the application and database image back together. SQL changes are additive.
 STACK="$STACK" bash "$TEMP/deploy/server/sync-business-cron"
@@ -209,7 +210,7 @@ if test -n "${TEMP:-}" && test -f "$TEMP/deploy/server/sync-business-cron"; then
     echo 'Deployment healthy; unverified Cron job activation incomplete. Check ingestion/verification logs and retry.' >&2
   fi
 fi
-if ! docker compose --project-directory "$STACK" exec -T web bun apps/web/scripts/prewarm-lists.mjs; then
+if ! docker compose --project-directory "$STACK" exec -T web /app/rss-api -prewarm; then
   echo 'Deployment healthy; list cache prewarm incomplete. Retry the prewarm command.' >&2
 fi
 echo "Deployment healthy: $TAG"

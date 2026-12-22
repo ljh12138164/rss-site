@@ -5,7 +5,7 @@ STACK=${STACK:-/opt/stacks/rss-site}
 compose() { docker compose --project-directory "$STACK" "$@"; }
 
 sync_jobs() {
-  compose exec -T web bun apps/web/scripts/render-cron-sql.mjs </dev/null |
+  compose exec -T web /app/rss-api -render-cron-sql </dev/null |
     compose exec -T postgres psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 >/dev/null
   echo 'PostgreSQL Cron configuration synchronized; unverified sources remain disabled'
 }
@@ -40,7 +40,7 @@ activate_unverified() {
 
   local report=''
   if ! report=$(
-    compose exec -T web bun server/api/src/setup/cli.mjs --loopback --json --sources "$unverified_csv" </dev/null
+    compose exec -T web /app/rss-api -verify-cron-sources "$unverified_csv" </dev/null
   ); then
     echo "Incremental Cron verification failed before emitting a report for: $unverified_csv" >&2
     return 1

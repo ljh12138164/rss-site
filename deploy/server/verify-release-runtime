@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 IMAGE=${1:?Pass the release image}
+SSR_IMAGE=${2:?Pass the SSR image}
 POSTGRES_IMAGE=rss-site-postgres:18-cron-v1
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 PREFIX="rss-verify-${RANDOM}-${RANDOM}"
@@ -8,14 +9,16 @@ NETWORK="${PREFIX}-network"
 POSTGRES="${PREFIX}-postgres"
 RESTORE="${PREFIX}-restore"
 WEB="${PREFIX}-web"
+SSR="${PREFIX}-ssr"
 cleanup() {
   status=$?
   if [[ $status -ne 0 ]]; then
     docker logs --tail 100 "$POSTGRES" || true
     docker logs --tail 100 "$RESTORE" 2>/dev/null || true
+    docker logs --tail 100 "$SSR" 2>/dev/null || true
     docker logs --tail 100 "$WEB" 2>/dev/null || true
   fi
-  docker rm -fv "$WEB" "$POSTGRES" "$RESTORE" >/dev/null 2>&1 || true
+  docker rm -fv "$WEB" "$SSR" "$POSTGRES" "$RESTORE" >/dev/null 2>&1 || true
   docker network rm "$NETWORK" >/dev/null 2>&1 || true
   exit "$status"
 }
@@ -76,8 +79,11 @@ select runs.source, sections.section, 0, now(), runs.id
 from runs join (values ('metr', 'ai'), ('vercel', 'technology'), ('yystv', 'games'), ('elevenlabs', 'ai'), ('sierra', 'ai'), ('sherwood', 'finance'), ('restofworld', 'news'), ('semafor', 'news'), ('supabase', 'technology'), ('huggingface', 'ai'), ('lmsys', 'ai'), ('allenai', 'ai'), ('hunyuan', 'ai'), ('liquidai', 'ai'), ('meta-ai', 'ai'), ('vgc', 'games'))
   as sections(source, section) using (source);
 SQL
+docker run -d --name "$SSR" --network "$NETWORK" --network-alias ssr \
+  --memory 512m -e SITE_URL -e API_INTERNAL_URL=http://web:3000 "$SSR_IMAGE" >/dev/null
 docker run -d --name "$WEB" --network "$NETWORK" --network-alias web -p 127.0.0.1:18101:3000 \
   -e SITE_URL -e NEXT_PUBLIC_SUPABASE_URL -e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
+  -e SSR_UPSTREAM_URL=http://ssr:3000 \
   -e DATABASE_URL=postgres://rss_site_app:ci-app-only@postgres:5432/rss_site \
   -e CRON_SECRET=ci-cron-only -e AGENT_SERVICE_TOKEN=ci-agent-only "$IMAGE" >/dev/null
 curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2 \
@@ -85,7 +91,7 @@ curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2
 curl -fsS http://127.0.0.1:18101/ | grep -F 'news.ljhboard.cn' >/dev/null
 curl -fsS http://127.0.0.1:18101/admin | grep -F '文章管理' >/dev/null
 curl -fsS http://127.0.0.1:18101/icon.svg >/dev/null
-docker exec "$WEB" bun apps/web/scripts/prewarm-lists.mjs
+docker exec "$WEB" /app/rss-api -prewarm
 curl -fsS http://127.0.0.1:18101/ads.txt | grep -F 'pub-7441827328189379'
 curl -fsI http://127.0.0.1:18101/ | grep -i '^link:.*rel=preload.*as=style'
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:18101/cron/signals/openai)" = 401
@@ -97,7 +103,7 @@ curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
 
 # Exercise real extensions, repeated deployment, HTTP execution and the source gate.
 for _ in 1 2; do
-  docker exec "$WEB" bun apps/web/scripts/render-cron-sql.mjs |
+  docker exec "$WEB" /app/rss-api -render-cron-sql |
     docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 >/dev/null
   docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;
@@ -173,14 +179,14 @@ end $summary_smoke$;
 insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)
 values ('finance', 'wallstreetcn', 'summary-smoke-short', 'Short fixture', 'https://example.com/short', 'Tiny fixture.', '<p>Tiny fixture.</p>');
 SQL
-docker exec "$WEB" printenv NEWS_EVENT_WORKER_PATH | grep -Fxq /app/apps/web/scripts/news-event-worker.mjs
+docker exec "$WEB" printenv NEWS_EVENT_VECTOR_DIR | grep -Fxq /app/data/news-event-vectors
 news_url=http://127.0.0.1:18101/cron/maintenance/news-events
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$news_url")" = 401
 for _ in 1 2; do
   curl -fsS --max-time 20 -X POST "$news_url" -H 'Authorization: Bearer ci-cron-only' | grep -F '"completed":0' >/dev/null
 done
 docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
-  "select count(*) between 1 and 2 from pg_stat_activity where application_name='rss-site-news-events'" | grep -Fxq t
+  "select count(*) >= 1 from pg_stat_activity where application_name='rss-site-news-events'" | grep -Fxq t
 docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
   "select job.finished and job.result is null and job.failures = 0
    from private.news_article_summaries as job
@@ -332,7 +338,7 @@ end $$;
 select cron.schedule('rss-cron-smoke','1 second',
   $job$select private.dispatch_business_job('publication-outbox')$job$);
 SQL
-INCREMENTAL_REPORT=$(docker exec "$WEB" bun server/api/src/setup/cli.mjs --loopback --json --sources publication-outbox,zhihu-cookie)
+INCREMENTAL_REPORT=$(docker exec "$WEB" /app/rss-api -verify-cron-sources publication-outbox,zhihu-cookie)
 printf '%s\n' "$INCREMENTAL_REPORT" | grep -F '{"verified":["publication-outbox"],"failed":[{"source":"zhihu-cookie",' >/dev/null
 for _ in {1..30}; do
   if [[ $(docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \

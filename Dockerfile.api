@@ -1,0 +1,16 @@
+FROM golang:1.27-alpine AS builder
+WORKDIR /src
+COPY apps/api-go/go.mod apps/api-go/go.sum ./
+RUN go mod download
+COPY apps/api-go/ ./
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o /out/rss-api ./cmd/rss-api
+
+FROM gcr.io/distroless/static-debian12:nonroot AS runtime
+WORKDIR /app
+COPY --from=builder /out/rss-api /app/rss-api
+COPY --chown=nonroot:nonroot deploy/server/business-jobs.json /app/deploy/server/business-jobs.json
+COPY --chown=nonroot:nonroot deploy/postgres/migrations /app/deploy/postgres/migrations
+ENV PORT=3000 SITE_URL=https://news.ljhboard.cn NEWS_EVENT_VECTOR_DIR=/app/data/news-event-vectors
+EXPOSE 3000
+HEALTHCHECK --interval=30s --start-interval=5s --timeout=3s --start-period=15s --retries=3 CMD ["/app/rss-api", "-healthcheck"]
+ENTRYPOINT ["/app/rss-api"]
