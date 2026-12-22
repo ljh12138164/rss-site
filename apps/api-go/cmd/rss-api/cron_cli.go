@@ -21,9 +21,11 @@ import (
 var cronSourceRe = regexp.MustCompile(`^[a-z0-9-]+$`)
 
 type businessJob struct {
-	Source   string `json:"source"`
-	Schedule string `json:"schedule"`
-	Path     string `json:"path"`
+	Source         string `json:"source"`
+	Name           string `json:"name,omitempty"`
+	Schedule       string `json:"schedule"`
+	Path           string `json:"path"`
+	UTCHourModulo9 *int   `json:"utcHourModulo9,omitempty"`
 }
 
 func readBusinessJobs() ([]businessJob, error) {
@@ -199,7 +201,12 @@ func runVerifyCronSources(csv string) error {
 		}
 		verified = append(verified, j.Source)
 	}
-	out, _ := httpx.MarshalNoEscape(map[string]any{"verified": verified, "failed": failed})
+	type verifyReport struct {
+		Verified []string    `json:"verified"`
+		Failed   []failEntry `json:"failed"`
+	}
+	// Preserve key order ("verified" before "failed") matched by verify-release-runtime.
+	out, _ := httpx.MarshalNoEscape(verifyReport{Verified: verified, Failed: failed})
 	fmt.Println(string(out))
 	return nil
 }
