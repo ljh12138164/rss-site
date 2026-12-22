@@ -9,6 +9,14 @@ const shims = path.join(root, 'src/shims')
 
 export default defineConfig({
   plugins: [nitro(), tailwindcss(), react()],
+  define: {
+    'process.env.NEXT_PUBLIC_SUPABASE_URL': JSON.stringify(
+      process.env.NEXT_PUBLIC_SUPABASE_URL ?? ''
+    ),
+    'process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? ''
+    )
+  },
   resolve: {
     alias: {
       'next/link': path.join(shims, 'next-link.tsx'),

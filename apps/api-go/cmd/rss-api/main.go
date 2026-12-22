@@ -235,6 +235,7 @@ func main() {
 		pr.Get("/leaderboard", pageSvc.HandleLeaderboard)
 		pr.Get("/leaderboard/{slug}", pageSvc.HandleLeaderboardDetail)
 		pr.Get("/github", pageSvc.HandleGitHub)
+		pr.Get("/archive", pageSvc.HandleArchive)
 	})
 
 	// Fallback: Markdown negotiation on article detail paths, otherwise reverse proxy to Bun/Nitro SSR.

@@ -100,13 +100,23 @@ func parseArticleFilter(sectionParam, sourceParam, sourcesParam string) (secPath
 	return secPath, srcID, srcList, nil
 }
 
-type homeCursor struct {
+func ParseArticleFilter(sectionParam, sourceParam, sourcesParam string) (secPath, srcID string, srcList []string, err error) {
+	return parseArticleFilter(sectionParam, sourceParam, sourcesParam)
+}
+
+func ParseHomeCursor(raw string) (*HomeCursor, error) {
+	return parseHomeCursor(raw)
+}
+
+type HomeCursor struct {
 	ID          string  `json:"id"`
 	PublishedAt *string `json:"publishedAt"`
 	Snapshot    string  `json:"snapshot"`
 	Position    *int    `json:"position,omitempty"`
 	BatchID     *string `json:"batchId,omitempty"`
 }
+
+type homeCursor = HomeCursor
 
 func parseHomeCursor(raw string) (*homeCursor, error) {
 	if len(raw) > 512 {
@@ -368,30 +378,36 @@ func (s *Service) queryArticlesDB(ctx context.Context, cursor *homeCursor, secPa
 	return map[string]any{"items": items, "nextCursor": nextCursor}, nil
 }
 
+func ParseEventCursor(rawCursor string) (afterID, afterDate, snapshot string, err error) {
+	if len(rawCursor) > 500 {
+		return "", "", "", errors.New("Invalid cursor")
+	}
+	dec, err := base64.RawURLEncoding.DecodeString(rawCursor)
+	if err != nil {
+		return "", "", "", errors.New("Invalid cursor")
+	}
+	var c struct {
+		ID       string `json:"id"`
+		Date     string `json:"date"`
+		Snapshot string `json:"snapshot"`
+	}
+	if json.Unmarshal(dec, &c) != nil || !httpx.IsUUID(c.ID) || !isoDateRe.MatchString(c.Date) || !isoDateRe.MatchString(c.Snapshot) {
+		return "", "", "", errors.New("Invalid cursor")
+	}
+	return c.ID, c.Date, c.Snapshot, nil
+}
+
 func (s *Service) HandleEvents(w http.ResponseWriter, r *http.Request) {
 	rawCursor := r.URL.Query().Get("cursor")
 	var afterID, afterDate string
 	snapshot := time.Now().UTC().Format(time.RFC3339Nano)
 	if rawCursor != "" {
-		if len(rawCursor) > 500 {
-			httpx.WriteError(w, http.StatusBadRequest, "Invalid cursor")
-			return
-		}
-		dec, err := base64.RawURLEncoding.DecodeString(rawCursor)
+		var err error
+		afterID, afterDate, snapshot, err = ParseEventCursor(rawCursor)
 		if err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, "Invalid cursor")
 			return
 		}
-		var c struct {
-			ID       string `json:"id"`
-			Date     string `json:"date"`
-			Snapshot string `json:"snapshot"`
-		}
-		if json.Unmarshal(dec, &c) != nil || !httpx.IsUUID(c.ID) || !isoDateRe.MatchString(c.Date) || !isoDateRe.MatchString(c.Snapshot) {
-			httpx.WriteError(w, http.StatusBadRequest, "Invalid cursor")
-			return
-		}
-		afterID, afterDate, snapshot = c.ID, c.Date, c.Snapshot
 	}
 	page, err := s.QueryEvents(r.Context(), afterID, afterDate, snapshot)
 	if err != nil {

@@ -31,9 +31,9 @@ function buildClient(base: string, segments: string[]): any {
             json?: unknown
             header?: Record<string, string>
           },
-          opts?: { init?: RequestInit }
+          opts?: { headers?: HeadersInit; init?: RequestInit }
         ) => {
-          let p = '/' + segments.join('/')
+          let p = `/${segments.join('/')}`
           if (args?.param) {
             for (const [k, v] of Object.entries(args.param)) {
               p = p.replace(`:${k}`, encodeURIComponent(v))
@@ -47,6 +47,11 @@ function buildClient(base: string, segments: string[]): any {
           }
           const url = qs.toString() ? `${p}?${qs.toString()}` : p
           const headers = new Headers(opts?.init?.headers)
+          if (opts?.headers) {
+            new Headers(opts.headers).forEach((value, key) => {
+              headers.set(key, value)
+            })
+          }
           if (args?.header) {
             for (const [k, v] of Object.entries(args.header)) headers.set(k, v)
           }
