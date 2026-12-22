@@ -703,14 +703,14 @@ func (s *Service) HandleNewsSummary(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_locale")
 		return
 	}
-	var rev int64
-	if err := s.pool.QueryRow(r.Context(), `select revision from private.news_article_summaries where article_id=$1::uuid and result is not null`, id).Scan(&rev); err != nil {
+	var rev string
+	if err := s.pool.QueryRow(r.Context(), `select revision::text from private.news_article_summaries where article_id=$1::uuid and result is not null`, id).Scan(&rev); err != nil {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"summary": nil})
 		return
 	}
-	key := fmt.Sprintf("rss-site:news-summary:%s:%d", id, rev)
+	key := fmt.Sprintf("rss-site:news-summary:%s:%s", id, rev)
 	if loc != "zh-CN" {
-		key = fmt.Sprintf("rss-site:news-summary:%s:%s:%d", loc, id, rev)
+		key = fmt.Sprintf("rss-site:news-summary:%s:%s:%s", loc, id, rev)
 	}
 	var cached any
 	if s.cache.GetJSON(r.Context(), key, &cached) && cached != nil {
@@ -718,7 +718,7 @@ func (s *Service) HandleNewsSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var raw json.RawMessage
-	if err := s.pool.QueryRow(r.Context(), `select result from private.news_article_summaries where article_id=$1::uuid and revision=$2`, id, rev).Scan(&raw); err != nil {
+	if err := s.pool.QueryRow(r.Context(), `select result from private.news_article_summaries where article_id=$1::uuid and revision=$2::uuid`, id, rev).Scan(&raw); err != nil {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"summary": nil})
 		return
 	}

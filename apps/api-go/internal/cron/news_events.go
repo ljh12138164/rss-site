@@ -899,7 +899,7 @@ func (n *newsEventRunner) runOne(ctx context.Context, pool *pgxpool.Pool, runSum
 				slog.Warn("news summary failed", "articleId", id, "err", err)
 				_, _ = pool.Exec(ctx, `update private.news_article_summaries set failures=failures+1,
 					retry_at=now()+least(60,1<<least(failures,6))*interval '1 minute'
-					where article_id=$1::uuid and revision=$2::bigint`, id, rev)
+					where article_id=$1::uuid and revision=$2::uuid`, id, rev)
 				return "retries"
 			}
 			b, _ := httpx.MarshalNoEscape(res)
@@ -907,7 +907,7 @@ func (n *newsEventRunner) runOne(ctx context.Context, pool *pgxpool.Pool, runSum
 			resJSON = &s
 		}
 		_, _ = pool.Exec(ctx, `update private.news_article_summaries set finished=true, failures=0, result=$1::text::jsonb
-			where article_id=$2::uuid and revision=$3::bigint`, resJSON, id, rev)
+			where article_id=$2::uuid and revision=$3::uuid`, resJSON, id, rev)
 		if resJSON != nil {
 			return "summarized"
 		}
