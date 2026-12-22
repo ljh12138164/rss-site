@@ -15,8 +15,10 @@ cleanup() {
   if [[ $status -ne 0 ]]; then
     docker logs --tail 100 "$POSTGRES" || true
     docker logs --tail 100 "$RESTORE" 2>/dev/null || true
-    docker logs --tail 100 "$SSR" 2>/dev/null || true
-    docker logs --tail 100 "$WEB" 2>/dev/null || true
+    echo "=== SSR LOGS ===" >&2
+    docker logs --tail 100 "$SSR" 2>&1 || true
+    echo "=== WEB LOGS ===" >&2
+    docker logs --tail 100 "$WEB" 2>&1 || true
   fi
   docker rm -fv "$WEB" "$SSR" "$POSTGRES" "$RESTORE" >/dev/null 2>&1 || true
   docker network rm "$NETWORK" >/dev/null 2>&1 || true
@@ -137,6 +139,7 @@ SQL
 done
 
 # Check the raw article response before any browser scripts can replace a loading shell.
+set -x
 article_id=$(docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
   "select id from public.signal_articles where source='github-blog' and source_key='body-limit-existing'")
 article_path="/technology/github-blog/existing-article--$article_id"
@@ -199,6 +202,7 @@ curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
   -d '{"operation":"recordHotRankingGeneration","batchId":"550e8400-e29b-41d4-a716-446655440000","articleIds":["550e8400-e29b-41d4-a716-446655440001"],"phase":"analysis","model":"gemini-3.5-flash-lite","startedAt":"2026-11-11T01:00:00Z","elapsedMs":50,"status":"recovered","issueCode":"new_group","result":"{\"groupKey\":null}","resultTruncated":false}' \
   | grep -F '"result":true' >/dev/null
+set +x
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;
 do $$ begin
