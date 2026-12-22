@@ -39,7 +39,7 @@ const StaticRouter =
   ).default?.StaticRouter ??
   ReactRouterDom.StaticRouter
 
-const API_INTERNAL = (process.env.API_INTERNAL_URL || 'http://web:3000').replace(/\/$/, '')
+const API_INTERNAL = (process.env.API_INTERNAL_URL || 'http://rss-site-api:3000').replace(/\/$/, '')
 const SITE_ORIGIN = (process.env.SITE_URL || 'https://news.ljhboard.cn').replace(/\/$/, '')
 
 const PUBLIC_DYNAMIC_CACHE_ROUTES = new Set([
@@ -416,7 +416,22 @@ export default {
       }
     } else if (pathname === '/skills') {
       const res = await fetchPageJSON('/internal/pages/skills')
-      initialData = { route: 'skills', locale, pathname, payload: res.data ?? { feeds: {} } }
+      const feeds = res.data?.feeds
+      const hasFeeds = Boolean(feeds?.['skills-all-time'] && feeds?.['skills-trending'])
+      if (res.status !== 200 || !hasFeeds) status = 503
+      initialData = {
+        route: 'skills',
+        locale,
+        pathname,
+        payload: hasFeeds
+          ? res.data
+          : {
+              feeds: {
+                'skills-all-time': { state: 'error' },
+                'skills-trending': { state: 'error' }
+              }
+            }
+      }
       seo = {
         title: `热门 AI Agent Skills 精选排行 · ${SITE_NAME}`,
         description:

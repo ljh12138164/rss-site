@@ -80,8 +80,8 @@ from runs join (values ('metr', 'ai'), ('vercel', 'technology'), ('yystv', 'game
   as sections(source, section) using (source);
 SQL
 docker run -d --name "$SSR" --network "$NETWORK" --network-alias ssr \
-  --memory 512m -e SITE_URL -e API_INTERNAL_URL=http://web:3000 "$SSR_IMAGE" >/dev/null
-docker run -d --name "$WEB" --network "$NETWORK" --network-alias web -p 127.0.0.1:18101:3000 \
+  --memory 512m -e SITE_URL -e API_INTERNAL_URL=http://rss-site-api:3000 "$SSR_IMAGE" >/dev/null
+docker run -d --name "$WEB" --network "$NETWORK" --network-alias web --network-alias rss-site-api -p 127.0.0.1:18101:3000 \
   -e SITE_URL -e NEXT_PUBLIC_SUPABASE_URL -e NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
   -e SSR_UPSTREAM_URL=http://ssr:3000 \
   -e DATABASE_URL=postgres://rss_site_app:ci-app-only@postgres:5432/rss_site \

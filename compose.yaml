@@ -10,8 +10,10 @@ services:
       IMGPROXY_URL: http://imgproxy:8080
       SSR_UPSTREAM_URL: http://ssr:3000
     networks:
-      - default
-      - database
+      default:
+        aliases:
+          - rss-site-api
+      database: {}
     depends_on:
       redis:
         condition: service_healthy
@@ -41,7 +43,7 @@ services:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       SITE_URL: https://news.ljhboard.cn
-      API_INTERNAL_URL: http://web:3000
+      API_INTERNAL_URL: http://rss-site-api:3000
       MT_CONFIG_DIR: /app/data/mtran/config
       MT_MODEL_DIR: /app/data/mtran/models
     networks:
