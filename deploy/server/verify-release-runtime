@@ -15,9 +15,7 @@ cleanup() {
   if [[ $status -ne 0 ]]; then
     docker logs --tail 100 "$POSTGRES" || true
     docker logs --tail 100 "$RESTORE" 2>/dev/null || true
-    echo "=== SSR LOGS ===" >&2
     docker logs --tail 100 "$SSR" 2>&1 || true
-    echo "=== WEB LOGS ===" >&2
     docker logs --tail 100 "$WEB" 2>&1 || true
   fi
   docker rm -fv "$WEB" "$SSR" "$POSTGRES" "$RESTORE" >/dev/null 2>&1 || true
@@ -139,7 +137,6 @@ SQL
 done
 
 # Check the raw article response before any browser scripts can replace a loading shell.
-set -x
 article_id=$(docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
   "select id from public.signal_articles where source='github-blog' and source_key='body-limit-existing'")
 article_path="/technology/github-blog/existing-article--$article_id"
@@ -184,7 +181,7 @@ end $summary_smoke$;
 insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)
 values ('finance', 'wallstreetcn', 'summary-smoke-short', 'Short fixture', 'https://example.com/short', 'Tiny fixture.', '<p>Tiny fixture.</p>');
 SQL
-docker exec "$WEB" printenv NEWS_EVENT_VECTOR_DIR | grep -Fxq /app/data/news-event-vectors
+docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$WEB" | grep -Fxq 'NEWS_EVENT_VECTOR_DIR=/app/data/news-event-vectors'
 news_url=http://127.0.0.1:18101/cron/maintenance/news-events
 test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$news_url")" = 401
 for _ in 1 2; do
@@ -202,7 +199,6 @@ curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
   -d '{"operation":"recordHotRankingGeneration","batchId":"550e8400-e29b-41d4-a716-446655440000","articleIds":["550e8400-e29b-41d4-a716-446655440001"],"phase":"analysis","model":"gemini-3.5-flash-lite","startedAt":"2026-11-11T01:00:00Z","elapsedMs":50,"status":"recovered","issueCode":"new_group","result":"{\"groupKey\":null}","resultTruncated":false}' \
   | grep -F '"result":true' >/dev/null
-set +x
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;
 do $$ begin
@@ -371,7 +367,7 @@ docker exec "$RESTORE" psql -U postgres -d rss_site -X -q -c 'create role rss_si
 docker exec "$POSTGRES" pg_dump -U postgres -d rss_site --format=custom --no-owner --no-acl |
   docker exec -i "$RESTORE" pg_restore -U postgres -d rss_site --clean --if-exists --exit-on-error --no-owner --no-acl
 # --no-acl requires reapplying the migration's extension privilege boundary.
-docker exec "$WEB" bun apps/web/scripts/render-cron-sql.mjs |
+docker exec "$WEB" /app/rss-api -render-cron-sql |
   docker exec -i "$RESTORE" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 >/dev/null
 docker exec -i "$RESTORE" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 do $$ begin
