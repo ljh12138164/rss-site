@@ -34,6 +34,7 @@ import { SiteShell } from './components/site-shell'
 import { SkillContent, SkillInstall } from './components/skill-content'
 import { SkillLeaderboard } from './components/skill-leaderboard'
 import { ThemeProvider } from './components/theme-provider'
+import { TopProgressBar } from './components/top-progress-bar'
 import { articleArchiveHref } from './lib/article-archive'
 import { looksLikeEnglish } from './lib/article-language'
 import { articleSummaryText } from './lib/article-summary-text'
@@ -977,6 +978,7 @@ export function AppShell() {
         <ReactAriaProvider>
           <GoogleScripts pathname={initial?.pathname} />
           <ServiceWorker />
+          <TopProgressBar />
           <Routes>
             <Route path="*" element={<RoutedContent initial={initial} />} />
           </Routes>
