@@ -88,6 +88,8 @@ docker run -d --name "$WEB" --network "$NETWORK" --network-alias web -p 127.0.0.
   -e CRON_SECRET=ci-cron-only -e AGENT_SERVICE_TOKEN=ci-agent-only "$IMAGE" >/dev/null
 curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2 \
   --connect-timeout 3 --max-time 5 --retry-max-time 300 http://127.0.0.1:18101/healthz
+curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2 \
+  --connect-timeout 3 --max-time 5 --retry-max-time 300 http://127.0.0.1:18101/sw.js >/dev/null
 curl -fsS http://127.0.0.1:18101/ | grep -F 'news.ljhboard.cn' >/dev/null
 curl -fsS http://127.0.0.1:18101/admin | grep -F '文章管理' >/dev/null
 curl -fsS http://127.0.0.1:18101/icon.svg >/dev/null
