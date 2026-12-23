@@ -11,6 +11,7 @@ services:
       REDIS_URL: redis://redis:6379
       IMGPROXY_URL: http://imgproxy:8080
       SSR_UPSTREAM_URL: http://ssr:3000
+      GOMEMLIMIT: 300MiB
     networks:
       default:
         aliases:
@@ -29,7 +30,7 @@ services:
       - "127.0.0.1:18104:3000"
     volumes:
       - news-event-vectors:/app/data/news-event-vectors
-    mem_limit: 256m
+    mem_limit: 384m
     logging:
       driver: json-file
       options:
