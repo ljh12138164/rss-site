@@ -264,6 +264,8 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	cronSvc.StartHotRankingMaintenance(ctx)
+
 	go func() {
 		slog.Info("rss-api-go listening", "port", cfg.Port, "ssr", cfg.SSRUpstreamURL)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
