@@ -142,7 +142,7 @@ function DailyIndexView({ payload }: { payload: any }) {
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
             <TranslatedText id="daily.archiveDescription" />{' '}
             <a
-              className="text-primary hover:underline"
+              className="text-primary underline underline-offset-2"
               href="/feeds/daily.xml"
               type="application/rss+xml"
             >
@@ -179,7 +179,7 @@ function DailyIndexView({ payload }: { payload: any }) {
           </ul>
           {archive.previousMonth && (
             <HoverPrefetchLink
-              className="text-primary hover:underline"
+              className="inline-flex min-h-8 items-center text-primary underline underline-offset-2"
               href={`/daily/${archive.previousMonth.report_date}`}
             >
               查看上个月日报

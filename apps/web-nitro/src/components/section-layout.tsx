@@ -106,7 +106,7 @@ export function SectionLayout({
               <p className="mt-2.5 max-w-2xl text-xs leading-6 text-muted-foreground sm:text-sm">
                 {tSections(`${sectionId}.description`)}{' '}
                 <HoverPrefetchLink
-                  className="text-primary hover:underline"
+                  className="text-primary underline underline-offset-2"
                   href={basePath === '/ai' ? '/ai/events' : '/daily'}
                 >
                   {tNav(basePath === '/ai' ? 'aiTimeline' : 'dailyBriefing')}
