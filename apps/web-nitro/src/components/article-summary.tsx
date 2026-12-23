@@ -173,17 +173,6 @@ function SummaryPanel({
           variant="ghost"
           isDisabled={pending}
           onPress={summarize}
-          aria-label={
-            pending
-              ? t('summaryGeneratingLabel')
-              : summary
-                ? visible
-                  ? t('summaryCollapseLabel')
-                  : t('summaryExpandLabel')
-                : error
-                  ? t('summaryRetryLabel')
-                  : t('summaryGenerateLabel')
-          }
           aria-expanded={summary ? visible : undefined}
           aria-controls={summary ? contentId : undefined}
           className="rounded-md border border-border bg-background px-3 text-xs text-primary hover:border-strong hover:bg-accent hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"

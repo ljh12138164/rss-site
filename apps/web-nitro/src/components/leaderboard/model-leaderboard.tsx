@@ -67,7 +67,7 @@ function ModelItemCard({ item, view }: { item: ModelLeaderboardItem; view: 'list
   return (
     <li
       className={cn(
-        'group transition-colors hover:bg-row-highlight',
+        'group transition-colors [content-visibility:auto] [contain-intrinsic-size:auto_120px] hover:bg-row-highlight',
         isCards
           ? 'flex flex-col justify-between rounded-sm border border-border bg-card p-5'
           : 'grid grid-cols-[2.5rem_minmax(0,1fr)] gap-3 px-4 py-4 sm:grid-cols-[3.25rem_minmax(0,1fr)] sm:gap-5 sm:px-5 sm:py-5'

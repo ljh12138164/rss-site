@@ -252,7 +252,7 @@ export function HotList({
                   {platform && (
                     <HoverPrefetchLink
                       href={`${item.section ?? returnTo}/${platform.id}`}
-                      aria-label={`浏览 ${platform.name}`}
+                      title={`浏览 ${platform.name}`}
                       className="inline-flex min-h-8 max-w-full items-center gap-1.5 font-sans hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       <SourceIcon className="size-3.5 shrink-0" source={platform} />
@@ -329,7 +329,7 @@ export function HotList({
                     {platform && (
                       <HoverPrefetchLink
                         href={`${item.section ?? returnTo}/${platform.id}`}
-                        aria-label={`浏览 ${platform.name}`}
+                        title={`浏览 ${platform.name}`}
                         className="inline-flex min-h-8 max-w-full items-center gap-1.5 font-sans hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <SourceIcon className="size-3.5 shrink-0" source={platform} />
