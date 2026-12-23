@@ -39,7 +39,6 @@ export function ArticleSearch({ variant = 'topbar' }: { variant?: 'topbar' | 'ic
       ) : (
         <ActionButton
           variant="ghost"
-          aria-label={t('title')}
           className="h-9 w-full max-w-sm min-h-9 justify-between rounded-md border border-border bg-card px-3 text-sm text-muted-foreground hover:border-strong hover:bg-card hover:text-foreground"
         >
           <span className="flex min-w-0 items-center gap-2 truncate">
