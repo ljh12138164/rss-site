@@ -48,21 +48,6 @@ export default defineConfig({
                   name: 'vendor-react',
                   test: /node_modules[\\/](?:react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
                   priority: 30
-                },
-                {
-                  name: 'vendor-editor',
-                  test: /node_modules[\\/](?:@tiptap|prosemirror)[\\/]/,
-                  priority: 25
-                },
-                {
-                  name: 'vendor-media',
-                  test: /node_modules[\\/](?:artplayer|hls\.js|yet-another-react-lightbox)[\\/]/,
-                  priority: 25
-                },
-                {
-                  name: 'vendor-mermaid',
-                  test: /node_modules[\\/]mermaid[\\/]/,
-                  priority: 25
                 }
               ]
             }
