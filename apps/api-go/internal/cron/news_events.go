@@ -949,22 +949,26 @@ func (n *newsEventRunner) runOne(ctx context.Context, pool *pgxpool.Pool, runSum
 	}
 	key, unit, err := n.cachedEmbedding(ctx, title, excerpt)
 	if err != nil {
+		slog.Warn("news event embedding failed", "inputId", id, "err", err)
 		n.retryInput(ctx, pool, id, version, token)
 		return "retries"
 	}
 	cands, err := n.rankTopCandidates(ctx, pool, id, repAt, unit)
 	if err != nil {
+		slog.Warn("news event rank failed", "inputId", id, "err", err)
 		n.retryInput(ctx, pool, id, version, token)
 		return "retries"
 	}
 	sug, err := n.decideNews(ctx, title, excerpt, cands)
 	if err != nil {
+		slog.Warn("news event decide failed", "inputId", id, "err", err)
 		n.retryInput(ctx, pool, id, version, token)
 		return "retries"
 	}
 	sugJSON, _ := httpx.MarshalNoEscape(sug)
 	stx, err := pool.Begin(ctx)
 	if err != nil {
+		slog.Warn("news event tx begin failed", "inputId", id, "err", err)
 		return "retries"
 	}
 	defer func() { _ = stx.Rollback(ctx) }()
@@ -982,6 +986,7 @@ func (n *newsEventRunner) runOne(ctx context.Context, pool *pgxpool.Pool, runSum
 	_, _ = stx.Exec(ctx, `insert into private.news_event_vectors(input_id,version,cache_key) values($1::uuid,$2::bigint,$3)
 		on conflict(input_id) do update set version=excluded.version,cache_key=excluded.cache_key,seq=default`, id, version, key)
 	if err := stx.Commit(ctx); err != nil {
+		slog.Warn("news event tx commit failed", "inputId", id, "err", err)
 		return "retries"
 	}
 	if link == "advance" {

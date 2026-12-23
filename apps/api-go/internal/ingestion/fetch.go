@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const MaxFeedBytes = 5_000_000
+const MaxFeedBytes = 10_000_000
 
 const feedUserAgent = "rss-site/1.0 (+https://github.com/ljh12138164/rss-site)"
 
