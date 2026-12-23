@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -44,19 +46,21 @@ var (
 	vectorFileNameRe = regexp.MustCompile(`^[0-9a-f]{64}(?:\.[0-9a-f-]{36})?$`)
 )
 
+// vectorEntry holds zero heap pointers so Go GC marks the slice noscan.
 type vectorEntry struct {
-	id           string
-	version      string
-	key          string
-	codes        [1024]int8
+	id           [16]byte
+	key          [32]byte
+	version      int64
+	reportedAtMs int64
 	scale        float64
 	errBound     float64
-	reportedAtMs int64
+	codes        [1024]int8
 }
 
 type newsEventRunner struct {
 	mu           sync.Mutex
-	vectors      map[string]vectorEntry
+	vectors      []vectorEntry
+	vecIdx       map[[16]byte]int
 	lastSequence int64
 	summaryNext  bool
 	vectorDir    string
@@ -75,7 +79,7 @@ func newNewsEventRunner(vectorDir, llmOrigin string, cli *http.Client) *newsEven
 		cli = http.DefaultClient
 	}
 	return &newsEventRunner{
-		vectors:     map[string]vectorEntry{},
+		vecIdx:      map[[16]byte]int{},
 		summaryNext: true,
 		vectorDir:   vectorDir,
 		llmOrigin:   llmOrigin,
@@ -83,27 +87,125 @@ func newNewsEventRunner(vectorDir, llmOrigin string, cli *http.Client) *newsEven
 	}
 }
 
+func parseUUID16(s string) ([16]byte, bool) {
+	var out [16]byte
+	if len(s) != 36 || s[8] != '-' || s[13] != '-' || s[18] != '-' || s[23] != '-' {
+		return out, false
+	}
+	var raw [32]byte
+	copy(raw[0:8], s[0:8])
+	copy(raw[8:12], s[9:13])
+	copy(raw[12:16], s[14:18])
+	copy(raw[16:20], s[19:23])
+	copy(raw[20:32], s[24:36])
+	if _, err := hex.Decode(out[:], raw[:]); err != nil {
+		return [16]byte{}, false
+	}
+	return out, true
+}
+
+func formatUUID16(b [16]byte) string {
+	var h [32]byte
+	hex.Encode(h[:], b[:])
+	var out [36]byte
+	copy(out[0:8], h[0:8])
+	out[8] = '-'
+	copy(out[9:13], h[8:12])
+	out[13] = '-'
+	copy(out[14:18], h[12:16])
+	out[18] = '-'
+	copy(out[19:23], h[16:20])
+	out[23] = '-'
+	copy(out[24:36], h[20:32])
+	return string(out[:])
+}
+
+func parseHex32(s string) ([32]byte, bool) {
+	var out [32]byte
+	if len(s) != 64 {
+		return out, false
+	}
+	if _, err := hex.Decode(out[:], []byte(s)); err != nil {
+		return [32]byte{}, false
+	}
+	return out, true
+}
+
+func (n *newsEventRunner) setVector(e vectorEntry) {
+	if idx, ok := n.vecIdx[e.id]; ok {
+		n.vectors[idx] = e
+		return
+	}
+	n.vecIdx[e.id] = len(n.vectors)
+	n.vectors = append(n.vectors, e)
+}
+
+func (n *newsEventRunner) deleteVectorID(id [16]byte) {
+	idx, ok := n.vecIdx[id]
+	if !ok {
+		return
+	}
+	last := len(n.vectors) - 1
+	if idx != last {
+		moved := n.vectors[last]
+		n.vectors[idx] = moved
+		n.vecIdx[moved.id] = idx
+	}
+	n.vectors = n.vectors[:last]
+	delete(n.vecIdx, id)
+}
+
+func (n *newsEventRunner) deleteVector(idStr string) {
+	if id, ok := parseUUID16(idStr); ok {
+		n.deleteVectorID(id)
+	}
+}
+
+func (n *newsEventRunner) resetVectors() {
+	n.vectors = nil
+	n.vecIdx = map[[16]byte]int{}
+	n.lastSequence = 0
+}
+
 func VectorCacheKey(title, excerpt string) string {
 	raw, _ := httpx.MarshalNoEscape([]string{"openpick-embed:v1", title, excerpt})
 	return shared.SHA256Hex(raw)
 }
 
-func (n *newsEventRunner) readVector(key string) ([]float32, error) {
-	p := filepath.Join(n.vectorDir, key)
-	b, err := os.ReadFile(p)
+func (n *newsEventRunner) readVectorInto(key string, raw *[4096]byte, unit *[1024]float32) (bool, error) {
+	f, err := os.Open(filepath.Join(n.vectorDir, key))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
+		return false, nil
 	}
 	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	if _, err := io.ReadFull(f, raw[:]); err != nil {
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return false, nil
+		}
+		return false, err
+	}
+	var extra [1]byte
+	if nr, _ := f.Read(extra[:]); nr > 0 {
+		return false, nil
+	}
+	for i := 0; i < 1024; i++ {
+		unit[i] = math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4 : i*4+4]))
+	}
+	return true, nil
+}
+
+func (n *newsEventRunner) readVector(key string) ([]float32, error) {
+	var raw [4096]byte
+	var unit [1024]float32
+	ok, err := n.readVectorInto(key, &raw, &unit)
+	if err != nil || !ok {
 		return nil, err
 	}
-	if len(b) != 4096 {
-		return nil, nil
-	}
 	out := make([]float32, 1024)
-	for i := 0; i < 1024; i++ {
-		out[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[i*4 : i*4+4]))
-	}
+	copy(out, unit[:])
 	return out, nil
 }
 
@@ -127,7 +229,7 @@ func (n *newsEventRunner) writeVector(key string, unit []float32) error {
 	return nil
 }
 
-func compactVec(id, version, key string, unit []float32, reportedAtMs int64) vectorEntry {
+func compactVec(id [16]byte, version int64, key [32]byte, unit *[1024]float32, reportedAtMs int64) vectorEntry {
 	peak := 0.0
 	for i := 0; i < 1024; i++ {
 		if a := math.Abs(float64(unit[i])); a > peak {
@@ -389,10 +491,12 @@ type newsBatchResult struct {
 
 func (n *newsEventRunner) evictExpiredMemory() {
 	cutoff := time.Now().AddDate(0, 0, -shared.RetentionDays).UnixMilli()
-	for id, e := range n.vectors {
-		if e.reportedAtMs < cutoff {
-			delete(n.vectors, id)
+	for i := 0; i < len(n.vectors); {
+		if n.vectors[i].reportedAtMs < cutoff {
+			n.deleteVectorID(n.vectors[i].id)
+			continue
 		}
+		i++
 	}
 }
 
@@ -403,9 +507,11 @@ func (n *newsEventRunner) refreshIndex(ctx context.Context, pool *pgxpool.Pool) 
 		return false, err
 	}
 	if tip < n.lastSequence {
-		n.vectors = map[string]vectorEntry{}
-		n.lastSequence = 0
+		n.resetVectors()
 	}
+	var rawBuf [4096]byte
+	var unitBuf [1024]float32
+	added := 0
 	for {
 		rows, err := pool.Query(ctx, `
 			select v.seq::bigint, v.input_id::text, v.version::text, v.cache_key, i.reported_at,
@@ -434,23 +540,32 @@ func (n *newsEventRunner) refreshIndex(ctx context.Context, pool *pgxpool.Pool) 
 		rows.Close()
 		for _, r := range batch {
 			if r.repAt == nil || r.inWin == nil || !*r.inWin {
-				delete(n.vectors, r.id)
+				n.deleteVector(r.id)
 				n.lastSequence = r.seq
 				continue
 			}
-			unit, err := n.readVector(r.k)
+			ok, err := n.readVectorInto(r.k, &rawBuf, &unitBuf)
 			if err != nil {
 				return false, err
 			}
-			if unit == nil {
+			if !ok {
 				_, _ = pool.Exec(ctx, `delete from private.news_event_vectors where input_id=$1::uuid and seq=$2::bigint`, r.id, r.seq)
-				delete(n.vectors, r.id)
+				n.deleteVector(r.id)
 				return false, nil
 			}
-			n.vectors[r.id] = compactVec(r.id, r.ver, r.k, unit, r.repAt.UnixMilli())
+			id16, okID := parseUUID16(r.id)
+			key32, okKey := parseHex32(r.k)
+			ver, errVer := strconv.ParseInt(r.ver, 10, 64)
+			if okID && okKey && errVer == nil {
+				n.setVector(compactVec(id16, ver, key32, &unitBuf, r.repAt.UnixMilli()))
+				added++
+			}
 			n.lastSequence = r.seq
 		}
 		if len(batch) < 256 {
+			if added >= 1000 {
+				debug.FreeOSMemory()
+			}
 			return true, nil
 		}
 	}
@@ -463,44 +578,58 @@ type newsCandidate struct {
 }
 
 func (n *newsEventRunner) rankTopCandidates(ctx context.Context, pool *pgxpool.Pool, selfID string, reportedAt time.Time, unit []float32) ([]newsCandidate, error) {
-	type scored struct {
-		entry vectorEntry
-		score float64
+	selfID16, hasSelf := parseUUID16(selfID)
+	type scoredRef struct {
+		id      [16]byte
+		key     [32]byte
+		version int64
+		score   float64
 	}
-	list := make([]scored, 0, len(n.vectors))
-	for _, e := range n.vectors {
-		if e.id == selfID {
+	list := make([]scoredRef, 0, len(n.vectors))
+	for i := range n.vectors {
+		e := &n.vectors[i]
+		if hasSelf && e.id == selfID16 {
 			continue
 		}
 		var dot float64
-		for i := 0; i < 1024; i++ {
-			dot += float64(unit[i]) * float64(e.codes[i])
+		for j := 0; j < 1024; j++ {
+			dot += float64(unit[j]) * float64(e.codes[j])
 		}
-		list = append(list, scored{entry: e, score: dot*e.scale + e.errBound + 1e-9})
+		list = append(list, scoredRef{id: e.id, key: e.key, version: e.version, score: dot*e.scale + e.errBound + 1e-9})
 	}
 	sort.Slice(list, func(i, j int) bool {
 		if list[i].score != list[j].score {
 			return list[i].score > list[j].score
 		}
-		return list[i].entry.id < list[j].entry.id
+		return bytes.Compare(list[i].id[:], list[j].id[:]) < 0
 	})
 	limit := len(list)
 	if limit > 36 {
 		limit = 36
 	}
-	var exact []scored
+	type exactRef struct {
+		idStr   string
+		id      [16]byte
+		version string
+		score   float64
+	}
+	var rawBuf [4096]byte
+	var unitBuf [1024]float32
+	exact := make([]exactRef, 0, limit)
 	for _, s := range list[:limit] {
-		orig, err := n.readVector(s.entry.key)
-		if err != nil || orig == nil {
-			delete(n.vectors, s.entry.id)
-			_, _ = pool.Exec(ctx, `delete from private.news_event_vectors where input_id=$1::uuid and cache_key=$2`, s.entry.id, s.entry.key)
+		idStr := formatUUID16(s.id)
+		keyStr := hex.EncodeToString(s.key[:])
+		ok, err := n.readVectorInto(keyStr, &rawBuf, &unitBuf)
+		if err != nil || !ok {
+			n.deleteVectorID(s.id)
+			_, _ = pool.Exec(ctx, `delete from private.news_event_vectors where input_id=$1::uuid and cache_key=$2`, idStr, keyStr)
 			continue
 		}
 		var dot float64
-		for i := 0; i < 1024; i++ {
-			dot += float64(unit[i]) * float64(orig[i])
+		for j := 0; j < 1024; j++ {
+			dot += float64(unit[j]) * float64(unitBuf[j])
 		}
-		exact = append(exact, scored{entry: s.entry, score: dot})
+		exact = append(exact, exactRef{idStr: idStr, id: s.id, version: strconv.FormatInt(s.version, 10), score: dot})
 	}
 	sort.Slice(exact, func(i, j int) bool { return exact[i].score > exact[j].score })
 	if len(exact) == 0 {
@@ -508,7 +637,7 @@ func (n *newsEventRunner) rankTopCandidates(ctx context.Context, pool *pgxpool.P
 	}
 	ids := make([]string, len(exact))
 	for i, s := range exact {
-		ids[i] = s.entry.id
+		ids[i] = s.idStr
 	}
 	rows, err := pool.Query(ctx, `
 		select i.id::text, i.version::text, i.title, i.excerpt, i.url, i.reported_at, e.node_id::text,
@@ -539,9 +668,9 @@ func (n *newsEventRunner) rankTopCandidates(ctx context.Context, pool *pgxpool.P
 	grouped := map[string]bool{}
 	var out []newsCandidate
 	for _, s := range exact {
-		rec, ok := byID[s.entry.id]
-		if !ok || rec.c.version != s.entry.version {
-			delete(n.vectors, s.entry.id)
+		rec, ok := byID[s.idStr]
+		if !ok || rec.c.version != s.version {
+			n.deleteVectorID(s.id)
 			continue
 		}
 		if !rec.earlier || isNewsRoundup(rec.c.title, rec.c.excerpt) {
@@ -1164,7 +1293,7 @@ func (n *newsEventRunner) processArticleEmbeddings(ctx context.Context, pool *pg
 func (n *newsEventRunner) pruneDisk(ctx context.Context, pool *pgxpool.Pool, evictedIDs []string) int {
 	n.mu.Lock()
 	for _, id := range evictedIDs {
-		delete(n.vectors, id)
+		n.deleteVector(id)
 	}
 	n.evictExpiredMemory()
 	n.mu.Unlock()
