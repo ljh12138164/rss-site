@@ -49,11 +49,14 @@ services:
       API_INTERNAL_URL: http://rss-site-api:3000
       MT_CONFIG_DIR: /app/data/mtran/config
       MT_MODEL_DIR: /app/data/mtran/models
+      MT_WORKER_IDLE_SECONDS: "600"
+      MT_CACHE_SIZE: "512"
     networks:
       - default
     volumes:
       - mtran-data:/app/data/mtran
-    mem_limit: 512m
+    mem_limit: 256m
+    memswap_limit: 384m
     logging:
       driver: json-file
       options:
@@ -65,9 +68,11 @@ services:
     pull_policy: never
     restart: unless-stopped
     env_file: postgres.env
-    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=20", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=32MB", "-c", "shared_preload_libraries=pg_cron,pg_net", "-c", "cron.database_name=rss_site", "-c", "pg_net.database_name=rss_site", "-c", "cron.timezone=UTC", "-c", "cron.use_background_workers=on", "-c", "cron.max_running_jobs=3"]
+    command: ["postgres", "-c", "shared_buffers=96MB", "-c", "max_connections=45", "-c", "work_mem=2MB", "-c", "maintenance_work_mem=32MB", "-c", "shared_preload_libraries=pg_cron,pg_net", "-c", "cron.database_name=rss_site", "-c", "pg_net.database_name=rss_site", "-c", "cron.timezone=UTC", "-c", "cron.use_background_workers=on", "-c", "cron.max_running_jobs=3"]
     networks:
-      - database
+      database:
+        aliases:
+          - shared-postgres
     volumes:
       - postgres-data:/var/lib/postgresql
     mem_limit: 384m
@@ -110,7 +115,7 @@ services:
     restart: unless-stopped
     environment:
       IMGPROXY_BIND: ":8080"
-      IMGPROXY_CONCURRENCY: "2"
+      IMGPROXY_CONCURRENCY: "1"
       IMGPROXY_MAX_SRC_RESOLUTION: "25"
       IMGPROXY_MAX_SRC_FILE_SIZE: "15728640"
       IMGPROXY_DOWNLOAD_TIMEOUT: "5"
@@ -122,8 +127,8 @@ services:
       IMGPROXY_ALLOW_LINK_LOCAL_SOURCE_ADDRESSES: "false"
       IMGPROXY_ALLOW_PRIVATE_SOURCE_ADDRESSES: "false"
       IMGPROXY_USER_AGENT: "Mozilla/5.0 (compatible; RSSSiteImageProxy/1.0)"
-    mem_limit: 320m
-    memswap_limit: 512m
+    mem_limit: 224m
+    memswap_limit: 320m
     healthcheck:
       test:
         - CMD

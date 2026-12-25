@@ -3,7 +3,14 @@ import path from 'node:path'
 
 // Pure mtranserver wrapper kept inside apps/web-nitro with ZERO DB/Redis dependencies.
 // Go (rss-api-go) owns reading signal_articles and caching results in Redis.
-const packageEngineIdleSeconds = 604800
+const packageEngineIdleSeconds = Math.max(
+  60,
+  Number.parseInt(process.env.MT_WORKER_IDLE_SECONDS ?? '600', 10) || 600
+)
+const packageEngineCacheSize = Math.max(
+  64,
+  Number.parseInt(process.env.MT_CACHE_SIZE ?? '512', 10) || 512
+)
 let mtranPromise: Promise<any> | undefined
 let activeCount = 0
 const maxConcurrent = 2
@@ -29,7 +36,7 @@ async function getEngine() {
           : process.env.MT_OFFLINE === 'false'
             ? false
             : await hasCachedModel(configDir, modelDir)
-      process.env.MT_CACHE_SIZE ??= '2048'
+      process.env.MT_CACHE_SIZE ??= String(packageEngineCacheSize)
       const { MTran } = (await import('mtranserver')) as unknown as {
         MTran: new (opts: Record<string, unknown>) => any
       }
@@ -37,7 +44,7 @@ async function getEngine() {
         configDir,
         modelDir,
         enableOfflineMode: offline,
-        cacheSize: 2048,
+        cacheSize: packageEngineCacheSize,
         checkUpdate: false,
         fullwidthZhPunctuation: false,
         logConsole: false,
