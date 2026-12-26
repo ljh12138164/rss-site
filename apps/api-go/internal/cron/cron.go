@@ -23,7 +23,6 @@ type Service struct {
 	cache   *cache.Store
 	cfg     config.Config
 	httpCli *http.Client
-	news    *newsEventRunner
 }
 
 func NewService(pool *pgxpool.Pool, store *cache.Store, cfg config.Config) *Service {
@@ -33,7 +32,6 @@ func NewService(pool *pgxpool.Pool, store *cache.Store, cfg config.Config) *Serv
 		cache:   store,
 		cfg:     cfg,
 		httpCli: cli,
-		news:    newNewsEventRunner(cfg.NewsVectorDir, cfg.MacEmbeddingURL, cli),
 	}
 }
 
@@ -206,38 +204,6 @@ func (s *Service) HandleMaintenance(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusAccepted
 		}
 		httpx.WriteJSON(w, status, res)
-	case "news-events":
-		batch, err := s.news.runBatch(ctx, s.pool)
-		if err != nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, "Maintenance failed")
-			return
-		}
-		if batch.Advanced > 0 {
-			s.cache.InvalidateListCaches(ctx, []string{"section:news"})
-			s.cache.InvalidateSitemapCache(ctx)
-			pid := httpx.NewUUID()
-			go func() {
-				bgCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				defer cancel()
-				s.cache.PublishContent(bgCtx, []string{"/news", "/news/events", "/sitemap.xml", "/sitemap/shard-0.xml"}, pid)
-			}()
-		}
-		status := http.StatusOK
-		if batch.Retries > 0 {
-			status = http.StatusServiceUnavailable
-		}
-		httpx.WriteJSON(w, status, batch)
-	case "search-embeddings":
-		res, err := s.news.processArticleEmbeddings(ctx, s.pool)
-		if err != nil {
-			httpx.WriteError(w, http.StatusServiceUnavailable, "Maintenance failed")
-			return
-		}
-		status := http.StatusOK
-		if res["failed"] > 0 && res["embedded"] == 0 && res["reused"] == 0 && res["touched"] == 0 {
-			status = http.StatusServiceUnavailable
-		}
-		httpx.WriteJSON(w, status, res)
 	case "retention":
 		res, err := s.retainBusinessData(ctx)
 		if err != nil {
@@ -315,50 +281,9 @@ func (s *Service) retainBusinessData(ctx context.Context) (map[string]any, error
 	execCount("tombstones", `with exp as (select kind, key from public.content_tombstones where kind='news' and removed_at < now() - $1::int * interval '1 day' order by removed_at limit 2000)
 		delete from public.content_tombstones t using exp where t.kind=exp.kind and t.key=exp.key`, shared.TombstoneRetentionDays)
 	execCount("deadOutbox", `delete from private.publication_outbox where attempts>=20 and next_attempt_at < now() - interval '7 days'`)
-	execCount("articleEmbeddings", `with exp as (select e.article_id from private.article_embeddings e join public.signal_articles a on a.id=e.article_id
-		where coalesce(a.published_at,a.first_seen_at) < now() - $1::int * interval '1 day'
-		order by coalesce(a.published_at,a.first_seen_at), e.article_id limit 500)
-		delete from private.article_embeddings e using exp where e.article_id=exp.article_id`, shared.ArticleEmbeddingRetentDays)
-
-	var evicted []string
-	if rows, err := tx.Query(ctx, `with stale as (select id from private.news_event_inputs where status in ('pending','running')
-		and (article_id is null or reported_at < now() - $1::int * interval '1 day' or failures >= $2) order by reported_at limit 2000)
-		update private.news_event_inputs i set status='withdrawn', token=null, lease_until=null from stale where i.id=stale.id returning i.id::text`, shared.RetentionDays, maxNewsFailures); err == nil {
-		for rows.Next() {
-			deleted["withdrawnNewsInputs"]++
-		}
-		rows.Close()
-	}
-	if rows, err := tx.Query(ctx, `with exp as (select v.input_id from private.news_event_vectors v join private.news_event_inputs i on i.id=v.input_id
-		where i.reported_at < now() - $1::int * interval '1 day' limit 2000)
-		delete from private.news_event_vectors v using exp where v.input_id=exp.input_id returning v.input_id::text`, shared.RetentionDays); err == nil {
-		for rows.Next() {
-			var id string
-			if rows.Scan(&id) == nil {
-				deleted["newsEventVectors"]++
-				evicted = append(evicted, id)
-			}
-		}
-		rows.Close()
-	}
-	if rows, err := tx.Query(ctx, `with exp as (select i.id from private.news_event_inputs i where i.article_id is null and i.status in ('single','dismissed','withdrawn')
-		and not exists(select 1 from private.news_event_evidence e where e.input_id=i.id)
-		and not exists(select 1 from private.news_event_inputs r where r.status='review' and (r.suggestion->'candidates') @> jsonb_build_array(jsonb_build_object('id',i.id)))
-		order by i.reported_at limit 2000)
-		delete from private.news_event_inputs i using exp where i.id=exp.id returning i.id::text`); err == nil {
-		for rows.Next() {
-			var id string
-			if rows.Scan(&id) == nil {
-				deleted["newsEventInputs"]++
-				evicted = append(evicted, id)
-			}
-		}
-		rows.Close()
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	deleted["vectorFiles"] = s.news.pruneDisk(ctx, s.pool, evicted)
 	if deleted["staleHotItems"] > 0 && len(affected) > 0 {
 		scopes := make([]string, len(affected))
 		for i, sec := range affected {

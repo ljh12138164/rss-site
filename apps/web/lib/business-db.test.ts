@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getBusinessDatabase } from './business-db'
 
-const worker = vi.hoisted(() => ({ workerData: { rssSiteRole: '' } }))
-vi.mock('node:worker_threads', () => worker)
-
 afterEach(async () => {
-  worker.workerData.rssSiteRole = ''
   const state = globalThis as typeof globalThis & {
     businessDatabase?: ReturnType<typeof getBusinessDatabase>
   }
@@ -15,15 +11,11 @@ afterEach(async () => {
 })
 
 describe('business database driver', () => {
-  it.each([
-    ['', 5, 'rss-site-web'],
-    ['news-events', 2, 'rss-site-news-events']
-  ] as const)('uses the expected pool for %s', (role, max, application_name) => {
+  it('uses the expected web pool', () => {
     vi.stubEnv('DATABASE_URL', 'postgresql://localhost/rss_site')
-    worker.workerData.rssSiteRole = role
     expect(getBusinessDatabase().client.options).toMatchObject({
-      max,
-      connection: { application_name }
+      max: 5,
+      connection: { application_name: 'rss-site-web' }
     })
   })
 

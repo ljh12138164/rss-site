@@ -1,4 +1,3 @@
-import { workerData } from 'node:worker_threads'
 import type { SQL } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
@@ -12,15 +11,14 @@ const state = globalThis as typeof globalThis & {
 function connect() {
   const url = process.env.DATABASE_URL
   if (!url) throw new Error('Business database is not configured')
-  const newsWorker = workerData?.rssSiteRole === 'news-events'
   const client = postgres(url, {
-    max: newsWorker ? 2 : 5,
+    max: 5,
     prepare: false,
     connect_timeout: 10,
     idle_timeout: 20,
     connection: {
       statement_timeout: 10000,
-      application_name: newsWorker ? 'rss-site-news-events' : 'rss-site-web'
+      application_name: 'rss-site-web'
     },
     types: {
       timestamp: {

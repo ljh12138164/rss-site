@@ -1,28 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ingestionApp } from './ingestion-app'
 
-const {
-  verify,
-  ingest,
-  retainBusinessData,
-  processArticleEmbeddingBatch,
-  invalidateListCaches,
-  publishContent,
-  revalidateTag
-} = vi.hoisted(() => ({
-  verify: vi.fn(),
-  ingest: vi.fn(),
-  retainBusinessData: vi.fn(),
-  processArticleEmbeddingBatch: vi.fn(),
-  invalidateListCaches: vi.fn(),
-  publishContent: vi.fn(),
-  revalidateTag: vi.fn()
-}))
+const { verify, ingest, retainBusinessData, invalidateListCaches, publishContent, revalidateTag } =
+  vi.hoisted(() => ({
+    verify: vi.fn(),
+    ingest: vi.fn(),
+    retainBusinessData: vi.fn(),
+    invalidateListCaches: vi.fn(),
+    publishContent: vi.fn(),
+    revalidateTag: vi.fn()
+  }))
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn(), revalidateTag }))
 vi.mock('next/server', () => ({ after: (fn: () => void) => void fn() }))
 vi.mock('./business-db', () => ({ getBusinessDatabase: () => ({ client: {}, db: {} }) }))
-vi.mock('./article-embedding', () => ({ processArticleEmbeddingBatch }))
 vi.mock('../../../server/api/src/ingestion/pipeline', () => ({ runIngestionPipeline: ingest }))
 vi.mock('./business-maintenance', () => ({
   drainPublicationOutbox: vi.fn(),
@@ -46,42 +37,14 @@ describe('production ingestion acceptance endpoint', () => {
     publishContent.mockResolvedValue({})
   })
   afterEach(() => vi.unstubAllEnvs())
-  it('requires a service token for the full news processing queue', async () => {
-    const response = await ingestionApp().request('/cron/maintenance/news-events', {
-      method: 'POST'
-    })
-    expect(response.status).toBe(401)
-  })
-  it('runs search-embeddings maintenance with auth and returns 503 only when zero progress succeeds', async () => {
-    const unauthorized = await ingestionApp().request('/cron/maintenance/search-embeddings', {
-      method: 'POST'
-    })
-    expect(unauthorized.status).toBe(401)
-
-    processArticleEmbeddingBatch.mockResolvedValueOnce({
-      embedded: 10,
-      reused: 2,
-      touched: 0,
-      failed: 0
-    })
-    const ok = await ingestionApp().request('/cron/maintenance/search-embeddings', {
-      method: 'POST',
-      headers: { authorization: 'Bearer test-cron' }
-    })
-    expect(ok.status).toBe(200)
-    expect(await ok.json()).toEqual({ embedded: 10, reused: 2, touched: 0, failed: 0 })
-
-    processArticleEmbeddingBatch.mockResolvedValueOnce({
-      embedded: 0,
-      reused: 0,
-      touched: 0,
-      failed: 5
-    })
-    const failed = await ingestionApp().request('/cron/maintenance/search-embeddings', {
-      method: 'POST',
-      headers: { authorization: 'Bearer test-cron' }
-    })
-    expect(failed.status).toBe(503)
+  it('returns 404 for removed news-events and search-embeddings maintenance tasks', async () => {
+    for (const task of ['news-events', 'search-embeddings']) {
+      const response = await ingestionApp().request(`/cron/maintenance/${task}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-cron' }
+      })
+      expect(response.status).toBe(404)
+    }
   })
   it('requires a service token for retention and triggers coalesced sitemap/list refresh', async () => {
     const unauthorized = await ingestionApp().request('/cron/maintenance/retention', {
@@ -97,12 +60,7 @@ describe('production ingestion acceptance endpoint', () => {
         aiModels: 0,
         skillDetails: 1,
         tombstones: 5,
-        deadOutbox: 0,
-        articleEmbeddings: 2,
-        withdrawnNewsInputs: 3,
-        newsEventVectors: 12,
-        newsEventInputs: 4,
-        vectorFiles: 2
+        deadOutbox: 0
       },
       affectedSections: ['news', 'skills']
     }

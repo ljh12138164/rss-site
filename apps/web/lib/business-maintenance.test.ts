@@ -6,12 +6,10 @@ import {
   retainBusinessData
 } from './business-maintenance'
 
-const { query, txQuery, publish, pruneDb, pruneDisk } = vi.hoisted(() => ({
+const { query, txQuery, publish } = vi.hoisted(() => ({
   query: vi.fn(),
   txQuery: vi.fn(),
-  publish: vi.fn(),
-  pruneDb: vi.fn(),
-  pruneDisk: vi.fn()
+  publish: vi.fn()
 }))
 
 vi.mock('./business-db', () => ({
@@ -23,10 +21,6 @@ vi.mock('./business-db', () => ({
 }))
 
 vi.mock('./content-update', () => ({ updateContent: publish }))
-vi.mock('./news-event-processing', () => ({
-  pruneNewsEventDatabase: pruneDb,
-  pruneNewsEventMemoryAndDisk: pruneDisk
-}))
 
 describe('migrated Cookie state encryption', () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -117,8 +111,6 @@ describe('unified business retention', () => {
   it('returns busy when the retention advisory lock is already held', async () => {
     txQuery.mockResolvedValueOnce([{ acquired: false }])
     expect(await retainBusinessData()).toEqual({ status: 'busy' })
-    expect(pruneDb).not.toHaveBeenCalled()
-    expect(pruneDisk).not.toHaveBeenCalled()
   })
 
   it('sets retention_cleanup guard, deletes expired records, and returns per-table counts', async () => {
@@ -136,14 +128,6 @@ describe('unified business retention', () => {
       .mockResolvedValueOnce([{ skill_id: 'old-skill' }])
       .mockResolvedValueOnce([{ key: 'xinhua/1' }])
       .mockResolvedValueOnce([{ id: 'dead-outbox-1' }])
-    pruneDb.mockResolvedValueOnce({
-      withdrawnInputs: 4,
-      deletedVectors: 5,
-      deletedInputs: 6,
-      evictedIds: ['evict-1']
-    })
-    txQuery.mockResolvedValueOnce([{ article_id: 'embed-1' }, { article_id: 'embed-2' }])
-    pruneDisk.mockResolvedValueOnce({ deletedFiles: 3 })
 
     const result = await retainBusinessData()
     expect(result).toEqual({
@@ -155,12 +139,7 @@ describe('unified business retention', () => {
         aiModels: 1,
         skillDetails: 1,
         tombstones: 1,
-        deadOutbox: 1,
-        articleEmbeddings: 2,
-        withdrawnNewsInputs: 4,
-        newsEventVectors: 5,
-        newsEventInputs: 6,
-        vectorFiles: 3
+        deadOutbox: 1
       },
       affectedSections: ['news', 'skills']
     })
@@ -169,10 +148,5 @@ describe('unified business retention', () => {
       statements.some((sql) => sql.includes("set_config('app.retention_cleanup', 'on', true)"))
     ).toBe(true)
     expect(statements.some((sql) => sql.includes('auto_article_id'))).toBe(true)
-    expect(statements.some((sql) => sql.includes('delete from private.article_embeddings'))).toBe(
-      true
-    )
-    expect(pruneDb).toHaveBeenCalledWith(txQuery)
-    expect(pruneDisk).toHaveBeenCalledWith(['evict-1'])
   })
 })

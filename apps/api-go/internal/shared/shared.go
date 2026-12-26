@@ -24,7 +24,6 @@ const (
 	RetentionDays               = 120
 	IngestionRunRetentionDays   = 30
 	TombstoneRetentionDays      = 180
-	ArticleEmbeddingRetentDays  = 60
 )
 
 var (

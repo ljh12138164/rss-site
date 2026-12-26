@@ -2,13 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { getSignalSource } from '@rss-site/signals'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { revalidatePath, revalidateTag } from 'next/cache'
+import { revalidateTag } from 'next/cache'
 import { after } from 'next/server'
 import { configureApp } from '../../../server/api/src/http-app'
 import { runIngestionPipeline } from '../../../server/api/src/ingestion/pipeline'
 import { fetchMcpNews } from '../../../server/api/src/mcp/service'
 import { PostgresCronRepository } from '../../../server/api/src/setup/postgres-repository'
-import { processArticleEmbeddingBatch } from './article-embedding'
 import { getBusinessDatabase } from './business-db'
 import {
   drainPublicationOutbox,
@@ -18,7 +17,6 @@ import {
 } from './business-maintenance'
 import { publishContent } from './content-publication'
 import { invalidateListCaches } from './list-cache'
-import { runNewsEventBatch } from './news-event-runner'
 import { matchesServiceToken } from './service-auth'
 
 function database() {
@@ -65,34 +63,6 @@ export function ingestionApp() {
     if (!matchesServiceToken(c.req.raw, process.env.CRON_SECRET))
       return c.json({ error: 'Unauthorized' }, 401)
     try {
-      if (c.req.param('task') === 'news-events') {
-        const batch = await runNewsEventBatch()
-        if (batch.advanced) {
-          await invalidateListCaches(['section:news']).catch(() => false)
-          revalidatePath('/news')
-          revalidatePath('/news/events')
-          revalidateTag('sitemap', { expire: 0 })
-          const publicationId = randomUUID()
-          after(async () => {
-            try {
-              await publishContent(
-                ['/news', '/news/events', '/sitemap.xml', '/sitemap/shard-0.xml'],
-                publicationId
-              )
-            } catch {
-              console.warn('News event cache refresh failed', publicationId)
-            }
-          })
-        }
-        return c.json(batch, batch.retries ? 503 : 200)
-      }
-      if (c.req.param('task') === 'search-embeddings') {
-        const result = await processArticleEmbeddingBatch()
-        return c.json(
-          result,
-          result.failed && !result.embedded && !result.reused && !result.touched ? 503 : 200
-        )
-      }
       if (c.req.param('task') === 'retention') {
         const result = await retainBusinessData()
         if (result.status === 'retained') {
