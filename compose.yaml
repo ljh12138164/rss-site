@@ -53,8 +53,7 @@ services:
       - default
     volumes:
       - mtran-data:/app/data/mtran
-    mem_limit: 256m
-    memswap_limit: 384m
+    mem_limit: 512m
     logging:
       driver: json-file
       options:
