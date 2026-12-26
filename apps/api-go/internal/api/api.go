@@ -496,17 +496,22 @@ func (s *Service) QueryEvents(ctx context.Context, afterID, afterDate, snapshot 
 	return map[string]any{"items": list, "nextCursor": nextCursor}, nil
 }
 
-// searchTerms mirrors PR #187 Chinese multi-word search tokenization without requiring ICU.
-func searchTerms(query string) []string {
+// needsChineseTokenizer mirrors PR #187's Han/literal guard so non-Chinese and literal queries skip SSR.
+func needsChineseTokenizer(query string) bool {
 	hasHan := false
 	for _, r := range query {
 		if unicode.Is(unicode.Han, r) {
 			hasHan = true
 		} else if !unicode.IsLetter(r) && !unicode.IsNumber(r) && !unicode.IsSpace(r) {
-			return []string{query}
+			return false
 		}
 	}
-	if !hasHan {
+	return hasHan
+}
+
+// searchTerms falls back to whitespace splitting when SSR Intl.Segmenter is unreachable.
+func searchTerms(query string) []string {
+	if !needsChineseTokenizer(query) {
 		return []string{query}
 	}
 	parts := strings.Fields(query)
@@ -535,6 +540,44 @@ func searchTerms(query string) []string {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
 	return out
+}
+
+func (s *Service) resolveSearchTerms(ctx context.Context, query string) []string {
+	if !needsChineseTokenizer(query) {
+		return []string{query}
+	}
+	if s.cfg.SSRUpstreamURL != "" {
+		reqCtx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+		defer cancel()
+		payload, _ := httpx.MarshalNoEscape(map[string]string{"q": query})
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodPost,
+			s.cfg.SSRUpstreamURL+"/internal/search/tokenize", bytes.NewReader(payload))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			if resp, err := s.httpCli.Do(req); err == nil {
+				defer resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					var out struct {
+						Terms []string `json:"terms"`
+					}
+					if json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&out) == nil &&
+						len(out.Terms) >= 1 && len(out.Terms) <= 4 {
+						valid := true
+						for _, t := range out.Terms {
+							if t == "" || !strings.Contains(query, t) {
+								valid = false
+								break
+							}
+						}
+						if valid {
+							return out.Terms
+						}
+					}
+				}
+			}
+		}
+	}
+	return searchTerms(query)
 }
 
 func searchExcerpt(text, query string, terms []string) string {
@@ -634,7 +677,7 @@ func (s *Service) HandleSearch(w http.ResponseWriter, r *http.Request) {
 	for i, src := range srcs {
 		sourceIDs[i] = src.ID
 	}
-	terms := searchTerms(query)
+	terms := s.resolveSearchTerms(r.Context(), query)
 	args := []any{sourceIDs}
 	var conds []string
 	conds = append(conds, "source = any($1)")

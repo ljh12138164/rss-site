@@ -19,7 +19,7 @@ func Open(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.MaxConnIdleTime = 5 * time.Minute
 	cfg.ConnConfig.RuntimeParams["statement_timeout"] = "15000"
-	cfg.ConnConfig.RuntimeParams["application_name"] = "rss-site-news-events"
+	cfg.ConnConfig.RuntimeParams["application_name"] = "rss-site-api"
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err

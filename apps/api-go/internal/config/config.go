@@ -29,8 +29,6 @@ type Config struct {
 	BaiduPushToken         string
 	SupabaseURL            string
 	SupabasePublishableKey string
-	NewsVectorDir          string
-	MacEmbeddingURL        string
 	MacSummaryURL          string
 	MacSummaryToken        string
 	NodeEnv                string
@@ -75,8 +73,6 @@ func Load() (Config, error) {
 		BaiduPushToken:         envTrim("BAIDU_PUSH_TOKEN"),
 		SupabaseURL:            strings.TrimRight(envTrim("NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_URL"), "/"),
 		SupabasePublishableKey: envTrim("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_ANON_KEY"),
-		NewsVectorDir:          envTrim("NEWS_EVENT_VECTOR_DIR"),
-		MacEmbeddingURL:        strings.TrimRight(envTrim("NEWS_EVENT_EMBEDDING_URL", "MAC_EMBEDDING_URL"), "/"),
 		MacSummaryURL:          strings.TrimRight(envTrim("MAC_ARTICLE_SUMMARY_URL"), "/"),
 		MacSummaryToken:        envTrim("MAC_ARTICLE_SUMMARY_TOKEN"),
 		NodeEnv:                envTrim("NODE_ENV"),
@@ -89,9 +85,6 @@ func Load() (Config, error) {
 	}
 	if cfg.SiteURL == "" {
 		cfg.SiteURL = "https://news.ljhboard.cn"
-	}
-	if cfg.NewsVectorDir == "" {
-		cfg.NewsVectorDir = "/app/data/news-event-vectors"
 	}
 	if cfg.DatabaseURL == "" {
 		return Config{}, fmt.Errorf("BUSINESS_DATABASE_URL or DATABASE_URL is required")

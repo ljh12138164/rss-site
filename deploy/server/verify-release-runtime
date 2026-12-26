@@ -158,42 +158,39 @@ grep -iq '^cache-control: .*no-store' <<<"$md_headers"
 grep -iq '^vary: .*accept' <<<"$md_headers"
 test "$(curl -fsS -o /dev/null -w '%{content_type}' -H 'Accept: text/markdown;q=0' "$article_url")" = 'text/html; charset=utf-8'
 unset article_md md_headers
-# Exercise the packaged worker without making live Mac model requests.
-# Since all sections now enqueue, the 4 MiB indexability fixture is also a summary job.
+# Verify automatic batch summaries, news-events, and search-embeddings stay disabled after migration replay.
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;
-do $summary_smoke$ begin
-  update private.news_article_summaries as job set retry_at = 'infinity'
-  from public.signal_articles as article
-  where job.article_id = article.id and article.source = 'github-blog'
-    and article.source_key = 'body-limit-large' and not job.finished;
-  if not found then
-    raise exception 'New technology article did not enqueue an automatic summary';
-  end if;
+do $automation_smoke$ begin
   if exists (
     select from private.news_article_summaries as job
     join public.signal_articles as article on article.id = job.article_id
-    where article.source = 'github-blog' and article.source_key = 'body-limit-existing'
+    where article.source = 'github-blog'
+      and article.source_key in ('body-limit-large', 'body-limit-existing')
   ) then
-    raise exception 'An existing technology article was unexpectedly backfilled';
+    raise exception 'Automatic summary trigger unexpectedly enqueued a technology article';
   end if;
-end $summary_smoke$;
+end $automation_smoke$;
 insert into public.signal_articles (section, source, source_key, title, url, summary, content_html)
 values ('finance', 'wallstreetcn', 'summary-smoke-short', 'Short fixture', 'https://example.com/short', 'Tiny fixture.', '<p>Tiny fixture.</p>');
 SQL
-docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$WEB" | grep -Fxq 'NEWS_EVENT_VECTOR_DIR=/app/data/news-event-vectors'
-news_url=http://127.0.0.1:18101/cron/maintenance/news-events
-test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$news_url")" = 401
-for _ in 1 2; do
-  curl -fsS --max-time 20 -X POST "$news_url" -H 'Authorization: Bearer ci-cron-only' | grep -F '"completed":0' >/dev/null
+for removed_task in news-events search-embeddings; do
+  test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "http://127.0.0.1:18101/cron/maintenance/$removed_task" -H 'Authorization: Bearer ci-cron-only')" = 404
 done
 docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
-  "select count(*) >= 1 from pg_stat_activity where application_name='rss-site-news-events'" | grep -Fxq t
+  "select count(*) >= 1 from pg_stat_activity where application_name='rss-site-api'" | grep -Fxq t
 docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
-  "select job.finished and job.result is null and job.failures = 0
-   from private.news_article_summaries as job
-   join public.signal_articles as article on article.id = job.article_id
-   where article.source = 'wallstreetcn' and article.source_key = 'summary-smoke-short'" | grep -Fxq t
+  "select not exists (
+     select from private.news_article_summaries as job
+     join public.signal_articles as article on article.id = job.article_id
+     where article.source = 'wallstreetcn' and article.source_key = 'summary-smoke-short'
+   )" | grep -Fxq t
+docker exec "$POSTGRES" psql -U postgres -d rss_site -X -Atc \
+  "select not exists (
+     select from pg_trigger
+     where tgrelid = 'public.signal_articles'::regclass
+       and tgname in ('news_article_summary_enqueue', 'news_event_enqueue')
+   )" | grep -Fxq t
 
 curl -fsS -X POST http://127.0.0.1:18101/api/internal/agent \
   -H 'Authorization: Bearer ci-agent-only' -H 'Content-Type: application/json' \
@@ -236,12 +233,8 @@ begin
     or not exists (select 1 from private.hot_ranking_generations where batch_id='550e8400-e29b-41d4-a716-446655440000') then
     raise exception 'Hot ranking log retention did not preserve exactly the recent fixture';
   end if;
-  if exists(select 1 from public.signal_articles a where a.section='news' and not exists(
-    select 1 from private.news_event_inputs i where i.source=a.source and i.source_key=a.source_key))
-    or not has_table_privilege('rss_site_app','private.news_event_inputs','update')
-    or not has_table_privilege('rss_site_app','private.news_event_worker_lease','select')
-    or not has_table_privilege('rss_site_app','private.news_event_worker_lease','update') then
-    raise exception 'Full news-event backfill or worker grant failed';
+  if exists (select 1 from private.business_cron_jobs where source in ('news-events', 'search-embeddings')) then
+    raise exception 'Removed maintenance jobs are still scheduled';
   end if;
   begin
     insert into public.signal_articles (section, source, source_key, title, url, summary)

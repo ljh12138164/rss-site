@@ -11,14 +11,12 @@ import {
   runZhihuCookieRefresh
 } from '../../../server/api/src/maintenance/zhihu-cookie'
 import {
-  ARTICLE_EMBEDDING_RETENTION_DAYS,
   INGESTION_RUN_RETENTION_DAYS,
   RETENTION_DAYS,
   TOMBSTONE_RETENTION_DAYS
 } from '../../../server/api/src/setup/cron'
 import { getBusinessDatabase } from './business-db'
 import { updateContent } from './content-update'
-import { pruneNewsEventDatabase, pruneNewsEventMemoryAndDisk } from './news-event-processing'
 
 function encryptionKey() {
   const key = Buffer.from(process.env.MAINTENANCE_ENCRYPTION_KEY ?? '', 'base64')
@@ -186,22 +184,6 @@ export async function retainBusinessData() {
         and next_attempt_at < now() - interval '7 days'
       returning id`
 
-    const newsEvents = await pruneNewsEventDatabase(tx)
-
-    const deletedArticleEmbeddings = await tx<{ article_id: string }[]>`
-      with expired_embeddings as (
-        select e.article_id
-        from private.article_embeddings as e
-        join public.signal_articles as a on a.id = e.article_id
-        where coalesce(a.published_at, a.first_seen_at) < now() - ${ARTICLE_EMBEDDING_RETENTION_DAYS} * interval '1 day'
-        order by coalesce(a.published_at, a.first_seen_at), e.article_id
-        limit 500
-      )
-      delete from private.article_embeddings as e
-      using expired_embeddings
-      where e.article_id = expired_embeddings.article_id
-      returning e.article_id`
-
     return {
       staleHotItems: staleHotItems.length,
       articles: deletedArticles.length,
@@ -210,14 +192,11 @@ export async function retainBusinessData() {
       skillDetails: deletedSkills.length,
       tombstones: deletedTombstones.length,
       deadOutbox: deletedOutbox.length,
-      articleEmbeddings: deletedArticleEmbeddings.length,
-      newsEvents,
       affectedSections: [...new Set(staleHotItems.map((row) => row.section))]
     }
   })
 
   if (!outcome) return { status: 'busy' as const }
-  const { deletedFiles } = await pruneNewsEventMemoryAndDisk(outcome.newsEvents.evictedIds)
   return {
     status: 'retained' as const,
     deleted: {
@@ -227,12 +206,7 @@ export async function retainBusinessData() {
       aiModels: outcome.aiModels,
       skillDetails: outcome.skillDetails,
       tombstones: outcome.tombstones,
-      deadOutbox: outcome.deadOutbox,
-      articleEmbeddings: outcome.articleEmbeddings,
-      withdrawnNewsInputs: outcome.newsEvents.withdrawnInputs,
-      newsEventVectors: outcome.newsEvents.deletedVectors,
-      newsEventInputs: outcome.newsEvents.deletedInputs,
-      vectorFiles: deletedFiles
+      deadOutbox: outcome.deadOutbox
     },
     affectedSections: outcome.affectedSections
   }
