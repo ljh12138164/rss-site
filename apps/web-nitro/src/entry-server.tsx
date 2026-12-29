@@ -204,6 +204,7 @@ function buildHead(seo: SeoMetadata, assets: ReturnType<typeof renderAssets>): s
     mdAlt,
     `<link rel="icon" href="/icon.svg?v=2" type="image/svg+xml" />`,
     `<link rel="shortcut icon" href="/favicon.ico?v=2" />`,
+    `<link rel="manifest" href="/manifest.webmanifest" />`,
     `<link rel="alternate" type="application/rss+xml" title="今日热点 · 每日日报 RSS" href="/feeds/daily.xml" />`,
     `<link rel="alternate" type="application/rss+xml" title="今日热点 · AI 动态 RSS" href="/feeds/ai.xml" />`,
     `<link rel="alternate" type="application/rss+xml" title="今日热点 · 科技热点 RSS" href="/feeds/technology.xml" />`,
@@ -671,6 +672,8 @@ export default {
         robots: meta.robots ?? 'index, follow',
         jsonLd: []
       }
+    } else {
+      status = 404
     }
 
     const ssrI18n = createSsrI18n(locale)
@@ -700,13 +703,7 @@ export default {
 </html>`
 
     const headers: Record<string, string> = {
-      'content-type': 'text/html; charset=utf-8',
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'strict-origin-when-cross-origin',
-      'x-frame-options': 'DENY',
-      'cross-origin-opener-policy': 'same-origin',
-      'strict-transport-security': 'max-age=31536000; includeSubDomains',
-      'permissions-policy': 'camera=(), microphone=(), geolocation=()'
+      'content-type': 'text/html; charset=utf-8'
     }
     if (assets.linkHeader) {
       headers.link = assets.linkHeader

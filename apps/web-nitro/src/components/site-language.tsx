@@ -25,6 +25,7 @@ import {
 } from '../lib/site-locale'
 import enMessages from '../messages/en.json'
 import zhCNMessages from '../messages/zh-CN.json'
+import { useInitialData } from '../ssr-data'
 
 type LanguagePreference = SiteLocale | 'auto'
 
@@ -76,11 +77,12 @@ function readPreference(): LanguagePreference {
 }
 
 export function SiteLanguageProvider({ children }: { children: ReactNode }) {
+  const initialLocale = useInitialData()?.locale ?? DEFAULT_LOCALE
   const browserLocale = useSyncExternalStore(
     subscribeToBrowserLanguage,
     () =>
       preferredSiteLocale(navigator.languages?.length ? navigator.languages : [navigator.language]),
-    () => DEFAULT_LOCALE
+    () => initialLocale
   )
   const savedPreference = useSyncExternalStore<LanguagePreference>(
     subscribeToStorage,

@@ -91,6 +91,11 @@ curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2
 curl --fail --silent --show-error --retry 150 --retry-all-errors --retry-delay 2 \
   --connect-timeout 3 --max-time 5 --retry-max-time 300 http://127.0.0.1:18101/sw.js >/dev/null
 curl -fsS http://127.0.0.1:18101/ | grep -F 'news.ljhboard.cn' >/dev/null
+curl -fsS http://127.0.0.1:18101/ | grep -F 'rel="manifest" href="/manifest.webmanifest"' >/dev/null
+test "$(curl -fsSI http://127.0.0.1:18101/ | grep -ic '^x-frame-options:')" -eq 1
+test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18101/this-page-does-not-exist-smoke)" = 404
+curl -fsS http://127.0.0.1:18101/manifest.webmanifest | grep -F '今日热点' >/dev/null
+curl -fsSI http://127.0.0.1:18101/manifest.webmanifest | grep -iq '^content-type: application/manifest+json'
 curl -fsS http://127.0.0.1:18101/admin | grep -F '文章管理' >/dev/null
 curl -fsS http://127.0.0.1:18101/icon.svg >/dev/null
 docker exec "$WEB" /app/rss-api -prewarm
@@ -158,6 +163,12 @@ grep -iq '^cache-control: .*no-store' <<<"$md_headers"
 grep -iq '^vary: .*accept' <<<"$md_headers"
 test "$(curl -fsS -o /dev/null -w '%{content_type}' -H 'Accept: text/markdown;q=0' "$article_url")" = 'text/html; charset=utf-8'
 unset article_md md_headers
+translate_json=$(curl -fsS --max-time 30 -X POST http://127.0.0.1:18101/api/articles/translate \
+  -H 'Content-Type: application/json' \
+  -d "{\"id\":\"$article_id\",\"source\":\"github-blog\"}")
+grep -Fq '"translation":' <<<"$translate_json"
+grep -Fq '"contentHtml":' <<<"$translate_json"
+unset translate_json
 # Verify automatic batch summaries, news-events, and search-embeddings stay disabled after migration replay.
 docker exec -i "$POSTGRES" psql -U postgres -d rss_site -X -q -v ON_ERROR_STOP=1 <<'SQL'
 set role rss_site_app;

@@ -1,5 +1,6 @@
 import { defineHandler, readBody } from 'nitro/h3'
-import { BusyError, looksEnglish, translateText, withTranslationSlot } from '../../../lib/mtran'
+import { looksLikeEnglish } from '../../../../src/lib/article-language'
+import { BusyError, translateText, withTranslationSlot } from '../../../lib/mtran'
 
 export default defineHandler(async (event) => {
   const body = (await readBody(event)) as {
@@ -12,7 +13,7 @@ export default defineHandler(async (event) => {
       headers: { 'content-type': 'application/json; charset=utf-8' }
     })
   }
-  if (!looksEnglish(`${item.title} ${item.summary ?? ''}`)) {
+  if (!looksLikeEnglish(`${item.title}\n${item.summary ?? ''}`)) {
     return new Response(JSON.stringify({ error: '当前事件不是英文内容' }), {
       status: 422,
       headers: { 'content-type': 'application/json; charset=utf-8' }
@@ -33,6 +34,7 @@ export default defineHandler(async (event) => {
         headers: { 'content-type': 'application/json; charset=utf-8' }
       })
     }
+    console.warn('Event translation failed', err)
     return new Response(JSON.stringify({ error: '暂时无法翻译，请稍后重试' }), {
       status: 503,
       headers: { 'content-type': 'application/json; charset=utf-8' }
