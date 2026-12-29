@@ -156,6 +156,7 @@ func main() {
 
 	// SEO & GEO machine endpoints
 	r.Get("/manifest.webmanifest", feedSvc.HandleManifest)
+	r.Head("/manifest.webmanifest", feedSvc.HandleManifest)
 	r.Get("/indexnow.txt", feedSvc.HandleIndexNow)
 	r.Get("/robots.txt", feedSvc.HandleRobots)
 	r.Get("/llms.txt", feedSvc.HandleLLMs)
