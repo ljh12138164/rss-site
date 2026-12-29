@@ -40,7 +40,7 @@
 - `next-script.tsx` 透传所有 `data-*` 属性并支持无 `src` 内联脚本按序同步挂载。
 - `mtran.ts` 修正 `engine.translate('en', 'zh', text, html)` 参数顺序，复用 `splitHtmlBlocks` 与 `looksLikeEnglish`，跳过 `<pre>`/`<math>`，仅在无正文时翻译摘要，并在 Go 侧先执行 `content.SanitizeArticleHTML`（缓存版本升级至 `mtran-4.0.33-en-zh-v2`）。
 - `next-intl.tsx` 优先采用 `NextIntlClientProvider` 提供的 `locale`/`messages`，并在 `fn.rich` 标签内容中插值标量参数；`site-language.tsx` 在 SSR 快照复用 `useInitialData()?.locale`。
-- `entry-server.tsx` 补齐 `else { status = 404 }`、`<link rel="manifest" href="/manifest.webmanifest" />`，并移除与 Go `SecurityHeaders` 重复的 6 个响应头；Go API 新增 `GET /manifest.webmanifest` 并对齐 `HandleSummarize` 错误文案。
+- `entry-server.tsx` 补齐 `else { status = 404 }`、`<link rel="manifest" href="/manifest.webmanifest" />`，并与 `apps/web-nitro/nitro.config.ts` 一并移除与 Go `SecurityHeaders` 重复的 6 个响应头；Go API 新增 `GET /manifest.webmanifest`（含 `HEAD`）并对齐 `HandleSummarize` 错误文案。
 
 ## Verification
 
