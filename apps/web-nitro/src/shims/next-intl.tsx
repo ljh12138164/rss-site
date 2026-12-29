@@ -5,7 +5,8 @@ export type DateTimeFormatOptions = Intl.DateTimeFormatOptions
 
 type Messages = Record<string, unknown>
 
-const MessagesContext = createContext<{ locale: string; messages: Messages }>({
+const MessagesContext = createContext<{ provided: boolean; locale: string; messages: Messages }>({
+  provided: false,
   locale: 'zh-CN',
   messages: {}
 })
@@ -20,13 +21,14 @@ export function NextIntlClientProvider({
   children: ReactNode
   timeZone?: string
 }) {
-  const value = useMemo(() => ({ locale, messages }), [locale, messages])
+  const value = useMemo(() => ({ provided: true, locale, messages }), [locale, messages])
   return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>
 }
 
 export function useLocale(): string {
   const { i18n } = useTranslation()
   const ctx = useContext(MessagesContext)
+  if (ctx.provided) return ctx.locale || 'zh-CN'
   return i18n?.language || ctx.locale || 'zh-CN'
 }
 
@@ -41,14 +43,19 @@ function getPath(obj: unknown, key: string): string | undefined {
 
 function interpolate(tpl: string, values?: Record<string, unknown>): string {
   if (!values) return tpl
-  return tpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => (k in values ? String(values[k]) : m))
+  return tpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (m, k) => {
+    const val = values[k]
+    return val !== undefined && typeof val !== 'function' ? String(val) : m
+  })
 }
 
 export function useTranslations(namespace?: string) {
   const { i18n } = useTranslation()
   const ctx = useContext(MessagesContext)
-  const bundle =
-    (i18n?.getResourceBundle(i18n.language, 'translation') as Messages | undefined) ?? ctx.messages
+  const bundle = ctx.provided
+    ? ctx.messages
+    : ((i18n?.getResourceBundle(i18n.language, 'translation') as Messages | undefined) ??
+      ctx.messages)
 
   return useMemo(() => {
     const fn = (key: string, values?: Record<string, unknown>): string => {
@@ -72,12 +79,13 @@ export function useTranslations(namespace?: string) {
         if (start > last) parts.push(raw.slice(last, start))
         if (m[1]) {
           const renderer = values[m[1]]
+          const inner = interpolate(m[2], values)
           parts.push(
-            typeof renderer === 'function' ? <span key={idx++}>{renderer(m[2])}</span> : m[2]
+            typeof renderer === 'function' ? <span key={idx++}>{renderer(inner)}</span> : inner
           )
         } else if (m[3]) {
           const v = values[m[3]]
-          parts.push(v !== undefined ? String(v) : m[0])
+          parts.push(v !== undefined && typeof v !== 'function' ? String(v) : m[0])
         }
         last = start + m[0].length
       }

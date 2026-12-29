@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/ljh12138164/rss-site/apps/api-go/internal/cache"
 	"github.com/ljh12138164/rss-site/apps/api-go/internal/config"
+	"github.com/ljh12138164/rss-site/apps/api-go/internal/content"
 	"github.com/ljh12138164/rss-site/apps/api-go/internal/cron"
 	"github.com/ljh12138164/rss-site/apps/api-go/internal/httpx"
 	"github.com/ljh12138164/rss-site/apps/api-go/internal/imgproxy"
@@ -866,15 +867,31 @@ func (s *Service) HandleSummarize(kind string) http.HandlerFunc {
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			switch resp.StatusCode {
 			case 404:
-				httpx.WriteError(w, 404, "内容不存在")
+				if kind == "skill" {
+					httpx.WriteError(w, 404, "Skill 未找到")
+				} else {
+					httpx.WriteError(w, 404, "文章不存在")
+				}
 			case 413:
-				httpx.WriteError(w, 413, "内容过长，请查看原文")
+				if kind == "skill" {
+					httpx.WriteError(w, 413, "SKILL.md 内容过长，请阅读原文")
+				} else {
+					httpx.WriteError(w, 413, "文章内容超过总结长度限制，请查看原文")
+				}
 			case 422:
-				httpx.WriteError(w, 422, "内容不足，无法生成总结")
+				if kind == "skill" {
+					httpx.WriteError(w, 422, "暂未收录 SKILL.md，无法生成总结")
+				} else {
+					httpx.WriteError(w, 422, "文章内容少于 200 字，无需生成总结")
+				}
 			case 429:
 				httpx.WriteError(w, 429, "总结任务较多，请稍后重试")
 			default:
-				httpx.WriteError(w, 503, "暂时无法生成总结，请稍后重试")
+				if kind == "skill" {
+					httpx.WriteError(w, 503, "总结服务暂不可用，请检查 ai-base 配置或稍后重试")
+				} else {
+					httpx.WriteError(w, 503, "暂时无法生成总结，请稍后重试")
+				}
 			}
 			return
 		}
@@ -937,14 +954,18 @@ func (s *Service) HandleTranslateArticle(w http.ResponseWriter, r *http.Request)
 	}
 	streaming := strings.Contains(r.Header.Get("Accept"), "application/x-ndjson")
 	htmlStr := ""
-	if contentHTML != nil {
-		htmlStr = *contentHTML
+	if contentHTML != nil && *contentHTML != "" {
+		htmlStr = content.SanitizeArticleHTML(*contentHTML, rawURL)
+	}
+	var sanitizedHTMLPtr *string
+	if htmlStr != "" {
+		sanitizedHTMLPtr = &htmlStr
 	}
 	sumStr := ""
 	if summary != nil {
 		sumStr = *summary
 	}
-	ck := cache.ResultCacheKey("translation:article", "mtran-4.0.33-en-zh-v1", []any{id, src.Section, title, sumStr, htmlStr})
+	ck := cache.ResultCacheKey("translation:article", "mtran-4.0.33-en-zh-v2", []any{id, src.Section, title, sumStr, htmlStr})
 	if cached, ok := s.cache.GetString(r.Context(), ck); ok && cached != "" {
 		if streaming {
 			w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -962,7 +983,7 @@ func (s *Service) HandleTranslateArticle(w http.ResponseWriter, r *http.Request)
 	payload, _ := httpx.MarshalNoEscape(map[string]any{
 		"article": map[string]any{
 			"id": id, "source": src.ID, "title": title, "url": rawURL,
-			"summary": summary, "contentHtml": contentHTML, "author": author,
+			"summary": summary, "contentHtml": sanitizedHTMLPtr, "author": author,
 		},
 		"section":   src.Section,
 		"streaming": streaming,

@@ -1,5 +1,9 @@
 # HERMES
 
+## 2026-12-29 修复 web-nitro 迁移遗留缺陷（Umami、翻译、多语言、404 与 Manifest）
+
+- 分支 `fix/web-nitro-analytics-translation` → `master`，详见[开发记录](docs/development/fix-web-nitro-analytics-translation.md)。修复 `next-script.tsx` 丢弃 `data-*` 与内联脚本导致 Umami 归零、修复 `mtran.ts` `translate()` 参数倒置与 HTML 清洗/分块对齐、修复 `next-intl.tsx` 语言切换与富文本 `{count}` 插值、补齐未知路由 `404` 与 `/manifest.webmanifest`、移除重复安全头并对齐 `HandleSummarize` 错误文案。配套在 `ai-base` 修复总结服务的 Gemma 主模型与已退役 Cloudflare 降级模型。
+
 ## 2026-12-17 减少新闻复核读盘和图片探测内存峰值
 
 - [feat/ecs-memory-pressure](https://github.com/ljh12138164/rss-site/pulls?q=head%3Afeat%2Fecs-memory-pressure) → `master`，见[开发记录](docs/development/ecs-memory-pressure.md)。复核索引和图片探测已通过本地验证。待审，发布后对比周期性读盘、内存压力和图片延迟。

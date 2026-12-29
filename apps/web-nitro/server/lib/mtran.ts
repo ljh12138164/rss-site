@@ -65,16 +65,16 @@ async function getEngine() {
 
 export class BusyError extends Error {}
 
-function looksEnglish(text: string): boolean {
-  const asciiLetters = (text.match(/[a-zA-Z]/g) ?? []).length
-  const cjk = (text.match(/[\u4e00-\u9fff]/g) ?? []).length
-  return asciiLetters >= 12 && asciiLetters > cjk * 2
+export function shouldTranslateHtmlBlock(block: string): boolean {
+  if (/^<(?:pre|math)\b/i.test(block)) return false
+  const plainText = block.replace(/<[^>]*>/g, '').trim()
+  return /[A-Za-z]/.test(plainText)
 }
 
 export async function translateText(text: string, html = false): Promise<string> {
   if (!text.trim()) return ''
   const engine = await getEngine()
-  return engine.translate(text, 'en', 'zh', html)
+  return engine.translate('en', 'zh', text, html)
 }
 
 export async function withTranslationSlot<T>(fn: () => Promise<T>): Promise<T> {
@@ -86,14 +86,3 @@ export async function withTranslationSlot<T>(fn: () => Promise<T>): Promise<T> {
     activeCount--
   }
 }
-
-export function splitBlocks(html: string): string[] {
-  if (!html.trim()) return []
-  const matches = html.match(
-    /<(?:p|h[2-6]|blockquote|pre|ul|ol|table|figure|div)\b[^>]*>[\s\S]*?<\/(?:p|h[2-6]|blockquote|pre|ul|ol|table|figure|div)>/gi
-  )
-  if (matches?.length) return matches
-  return [html]
-}
-
-export { looksEnglish }

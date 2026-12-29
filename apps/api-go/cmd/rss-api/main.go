@@ -155,6 +155,7 @@ func main() {
 	r.Handle("/stats/*", analyticsProxy)
 
 	// SEO & GEO machine endpoints
+	r.Get("/manifest.webmanifest", feedSvc.HandleManifest)
 	r.Get("/indexnow.txt", feedSvc.HandleIndexNow)
 	r.Get("/robots.txt", feedSvc.HandleRobots)
 	r.Get("/llms.txt", feedSvc.HandleLLMs)

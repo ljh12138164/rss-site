@@ -118,6 +118,31 @@ func (s *Service) HandleIndexNow(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteText(w, http.StatusOK, "text/plain; charset=utf-8", key)
 }
 
+func (s *Service) HandleManifest(w http.ResponseWriter, r *http.Request) {
+	body, err := httpx.MarshalNoEscape(map[string]any{
+		"name":             "今日热点 · AI 热榜",
+		"short_name":       "今日热点",
+		"description":      "今日热点（AI 热榜）汇集 AI 官方动态、科技开发、国内新闻、财经快讯、游戏资讯、GitHub 开源排行与每日早报摘要，按栏目与信源实时追踪并提供可核对的原文链接。",
+		"start_url":        "/",
+		"display":          "standalone",
+		"background_color": "#0b0e14",
+		"theme_color":      "#0b0e14",
+		"lang":             "zh-CN",
+		"icons": []map[string]string{
+			{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"},
+			{"src": "/favicon.ico", "sizes": "32x32", "type": "image/x-icon"},
+		},
+	})
+	if err != nil {
+		httpx.WriteError(w, http.StatusInternalServerError, "Manifest unavailable")
+		return
+	}
+	w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=86400")
+	w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
 func (s *Service) HandleRobots(w http.ResponseWriter, r *http.Request) {
 	allow := []string{"/", "/api/img$", "/api/img?"}
 	disallow := []string{"/api/", "/stats/api/send", "/cron/", "/out", "/admin", "/reading-list", "/following"}
