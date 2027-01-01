@@ -377,7 +377,7 @@ func ResolveRevalidationPaths(sc RevalidationScope) ([]string, error) {
 		if !shared.IsReportDate(sc.DailyReportDate) {
 			return nil, fmt.Errorf("invalid daily report date")
 		}
-		return []string{"/", "/daily", "/daily/" + sc.DailyReportDate, "/sitemap.xml", "/sitemap/shard-0.xml"}, nil
+		return []string{"/", "/daily", "/daily/" + sc.DailyReportDate, "/feeds/daily.xml", "/sitemap.xml", "/sitemap/shard-0.xml"}, nil
 	}
 	paths := []string{"/", "/latest", "/sitemap.xml", "/sitemap/shard-0.xml"}
 	if sc.Source == "github" {
@@ -546,7 +546,7 @@ func (s *Store) PublishContent(ctx context.Context, paths []string, publicationI
 					continue
 				}
 				p := pu.Path
-				if p == "/sitemap.xml" || p == "/sitemap/shard-0.xml" || p == "/latest" {
+				if p == "/feeds/daily.xml" || p == "/sitemap.xml" || p == "/sitemap/shard-0.xml" || p == "/latest" {
 					continue
 				}
 				parts := strings.Split(p, "/")
