@@ -165,6 +165,7 @@ export function internalService(repository = new DailyReportRepository()) {
           break
         case 'claim':
           result = await repository.claim()
+          if (!result) await repository.recoverGap()
           break
         case 'heartbeat':
           result = await repository.heartbeat(job(input.job))

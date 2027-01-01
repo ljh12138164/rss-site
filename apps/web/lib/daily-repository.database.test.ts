@@ -136,6 +136,31 @@ describe.skipIf(!process.env.DAILY_REPORT_TEST_DATABASE_URL)(
       })
     }, 30_000)
 
+    it('recovers missing Shanghai dates and failed snapshots once without replacing published days', async () => {
+      const now = new Date('2001-01-04T23:59:59Z') // Jan 5 before 08:00 Shanghai
+      await repository.submit('2001-01-04', false, 'auto')
+      const failed = await repository.claim()
+      if (!failed) throw new Error('Expected Jan 4')
+      await repository.freeze(failed, input, now)
+      await repository.finish(failed, 'failed', 'upstream_503', false)
+      await sql`update daily_report_jobs set finished_at=now()-interval '2 hours',attempt_count=3
+        where report_date='2001-01-04'`
+      await Promise.all([repository.recoverGap(now), second.recoverGap(now)])
+      const retry = await repository.claim()
+      expect(retry?.report_date).toBe('2001-01-04')
+      expect(retry?.input_snapshot).toEqual(input)
+      expect(retry?.attempt_count).toBe(4)
+      if (!retry) throw new Error('Expected a recovery job')
+      await repository.finish(retry, 'failed', 'upstream_503', false)
+      await sql`update daily_report_jobs set finished_at=now()-interval '2 hours' where report_date='2001-01-04'`
+      await repository.recoverGap(now)
+      expect((await repository.status('2001-01-03'))?.status).toBe('queued')
+      expect(await repository.status('2001-01-05')).toBeUndefined()
+      expect((await repository.status('2001-01-01'))?.status).toBe('published')
+      expect((await repository.status('2001-01-04'))?.status).toBe('failed')
+      await sql`delete from daily_report_jobs where report_date between '2001-01-02' and '2001-01-04'`
+    })
+
     it('caps automatic attempts and grants exactly one cumulative manual retry', async () => {
       await repository.submit('2001-01-02')
       for (let attempt = 1; attempt <= 3; attempt++) {

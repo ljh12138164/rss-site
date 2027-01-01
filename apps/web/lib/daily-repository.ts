@@ -52,6 +52,31 @@ export class DailyReportRepository {
     return job
   }
 
+  // Called only after the normal queue drains. Keep frozen evidence and never reopen published jobs.
+  async recoverGap(now = new Date()) {
+    await this.sql()`with cutoff as (
+      select ((${now.toISOString()}::timestamptz at time zone 'Asia/Shanghai') - interval '8 hours')::date as latest
+    ), gap as (
+      select latest - n as day from cutoff cross join generate_series(0,13) as days(n)
+      left join daily_report_jobs j on j.report_date=latest-n
+      where latest-n >= (select min(report_date) from daily_report_jobs)
+        and not exists (select 1 from daily_reports r where r.report_date=latest-n)
+        and (j.id is null or (
+          j.status in ('failed','no_material') and j.trigger_kind='auto'
+          and j.attempt_limit<=3 and j.finished_at<=now()-interval '1 hour'
+          and coalesce(j.last_error_code,'') not in ('safety_refusal','primary_configuration','upstream_401','upstream_403')
+        ))
+      order by n limit 1
+    )
+    insert into daily_report_jobs (report_date,window_start,window_end,trigger_kind)
+      select day,(day-1)::timestamp at time zone 'Asia/Shanghai',day::timestamp at time zone 'Asia/Shanghai','auto'
+      from gap
+    on conflict (report_date) do update set status='queued',attempt_limit=4,
+      next_attempt_at=now(),updated_at=now(),finished_at=null
+    where daily_report_jobs.status in ('failed','no_material') and daily_report_jobs.trigger_kind='auto'
+      and daily_report_jobs.attempt_limit<=3 and daily_report_jobs.finished_at<=now()-interval '1 hour'`
+  }
+
   async claim(): Promise<DailyJob | undefined> {
     const sql = this.sql()
     await sql`update daily_report_jobs set status='failed', finished_at=now(), updated_at=now(),
