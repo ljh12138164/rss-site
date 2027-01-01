@@ -28,6 +28,7 @@ import { cn } from '../lib/utils'
 import { ActionButton } from './action-button'
 import { ArticleSearch } from './article-search'
 import { HoverPrefetchLink } from './hover-prefetch-link'
+import { useLanguagePreference } from './site-language'
 import { LanguageMenu } from './language-menu'
 import { RssSubscription } from './rss-subscription'
 import { ThemeToggle } from './theme-toggle'
@@ -72,6 +73,7 @@ function RailContent({
   savedCount: number
   onNavigate?: () => void
 }) {
+  const { locale } = useLanguagePreference()
   const tNav = useTranslations('nav')
   const tSections = useTranslations('sections')
   return (
@@ -226,16 +228,18 @@ function RailContent({
             {tNav('rssFeed')}
           </a>
         </nav>
-        <div className="mt-1.5 border-t border-border/60 pt-2 text-center">
-          <a
-            href="https://beian.miit.gov.cn/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-7 items-center text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            浙ICP备2026067260号-1
-          </a>
-        </div>
+        {locale === 'zh-CN' && (
+          <div className="mt-1.5 border-t border-border/60 pt-2 text-center">
+            <a
+              href="https://beian.miit.gov.cn/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-7 items-center text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              浙ICP备2026067260号-1
+            </a>
+          </div>
+        )}
       </footer>
     </div>
   )
