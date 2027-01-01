@@ -28,9 +28,9 @@ import { cn } from '../lib/utils'
 import { ActionButton } from './action-button'
 import { ArticleSearch } from './article-search'
 import { HoverPrefetchLink } from './hover-prefetch-link'
-import { useLanguagePreference } from './site-language'
 import { LanguageMenu } from './language-menu'
 import { RssSubscription } from './rss-subscription'
+import { useLanguagePreference } from './site-language'
 import { ThemeToggle } from './theme-toggle'
 import { TransitMark } from './transit-mark'
 
@@ -237,6 +237,14 @@ function RailContent({
               className="inline-flex min-h-7 items-center text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
             >
               浙ICP备2026067260号-1
+            </a>
+            <a
+              href="https://beian.mps.gov.cn/#/query/webSearch?code=33010202006610"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-7 items-center text-xs text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              浙公网安备33010202006610号
             </a>
           </div>
         )}
