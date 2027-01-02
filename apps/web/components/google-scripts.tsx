@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation'
 import Script from 'next/script'
 
 const analyticsCrawler =
-  /\b(?:OAI-SearchBot|GPTBot|ChatGPT-User|meta-externalagent|meta-webindexer|meta-externalfetcher|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Googlebot|Bingbot|Applebot)\b/i
+  /\b(?:OAI-SearchBot|GPTBot|ChatGPT-User|meta-externalagent|meta-webindexer|meta-externalfetcher|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Googlebot|Bingbot|Applebot|YisouSpider|YandexBot|LinkupBot|ExaSearchBot|Epochal-Search|MJ12bot|KeenableBot|Reflectionbot|HeadlessChrome)\b/i
 
 export function GoogleScripts({ pathname: propPathname }: { pathname?: string } = {}) {
   const navPathname = usePathname()
@@ -19,7 +19,10 @@ export function GoogleScripts({ pathname: propPathname }: { pathname?: string } 
     <>
       <Script id="umami-before-send" strategy="beforeInteractive">
         {`window.umamiBeforeSend = function(type, payload) {
-          if (${analyticsCrawler}.test(navigator.userAgent)) return false;
+          if (navigator.webdriver || ${analyticsCrawler}.test(navigator.userAgent || '')) return false;
+          var sw = window.screen && window.screen.width;
+          var sh = window.screen && window.screen.height;
+          if (sw >= 1200 && sw <= 1405 && sh >= 1040 && sh <= 1400) return false;
           var url = payload && payload.url;
           if (url && (url === '/out' || url.startsWith('/out?') || url.startsWith('/out/'))) return false;
           return payload;
